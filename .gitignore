@@ -1,0 +1,33 @@
+infra/.env
+
+# Secrets and environment configuration
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Node.js
+node_modules/
+dist/
+coverage/
+
+# Go
+*.exe
+*.test
+*.out
+vendor/
+
+# IDE and editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
