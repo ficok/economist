@@ -22,6 +22,7 @@ func (r *Repository) Search(
 	query := sq.
 		Select("id", "name", "surname", "created_at").
 		From("persons").
+		Where(sq.Eq{"deleted": false}).
 		PlaceholderFormat(sq.Dollar)
 
 	if params.Name != nil && *params.Name != "" {
@@ -77,4 +78,52 @@ func (r *Repository) Search(
 	}
 
 	return persons, nil
+}
+
+func (r *Repository) Add(ctx context.Context, data Person) (int64, error) {
+	query, args, err := sq.
+		Insert("persons").
+		Columns("name", "surname").
+		Values(data.Name, data.Surname).
+		Suffix("returning id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var id int64
+	err = r.pool.QueryRow(ctx, query, args...).Scan(&id)
+	if err != nil {
+		return 0, err
+	}
+
+	return id, nil
+}
+
+func (r *Repository) Delete(ctx context.Context, ID int64) error {
+	query, args, err := sq.
+		Update("persons").
+		Set("deleted", sq.Expr("true")).
+		Set("deleted_at", sq.Expr("now()")).
+		Where(sq.Eq{"id": ID}).
+		Where(sq.Eq{"deleted": false}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	
+	if err != nil {
+		return err
+	}
+
+	tag, err := r.pool.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("person not found or already deleted")
+	}
+
+	return nil
 }
