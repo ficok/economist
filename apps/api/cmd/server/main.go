@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"github.com/ficok/economist/apps/api/internal/database"
+	"github.com/ficok/economist/apps/api/internal/person"
 )
 
 func main() {
@@ -30,6 +31,11 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintln(w, `{"status": "ok"}`)
 	})
+	personRepo := person.NewRepository(pool)
+	personHandler := person.NewHandler(personRepo)
+	mux.HandleFunc("GET /api/persons", personHandler.Search)
+	mux.HandleFunc("POST /api/persons", personHandler.Add)
+	mux.HandleFunc("DELETE /api/persons/{id}", personHandler.Delete)
 
 	server := &http.Server{
 		Addr:	":8080",
