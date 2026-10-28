@@ -1,12 +1,19 @@
 package person
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
 
 	"github.com/ficok/economist/apps/api/internal/httpx"
 )
+
+type IRepository interface {
+	Search(ctx context.Context, params SearchParams) ([]Person, error)
+	Add(ctx context.Context, data Person) (int64, error)
+	Delete(ctx context.Context, ID int64) error
+}
 
 type Handler struct {
 	repo IRepository
@@ -91,8 +98,8 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
-		"id": id,
-		"name": input.Name,
+		"id":      id,
+		"name":    input.Name,
 		"surname": input.Surname,
 	})
 }
