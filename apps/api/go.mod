@@ -1,4 +1,4 @@
-module github.com/ficok/economist/apps/api
+module api
 
 go 1.27.3
 

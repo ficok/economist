@@ -1,14 +1,14 @@
 package main
 
 import (
+	"api/internal/database"
+	"api/internal/person"
 	"context"
-	"os"
-	"time"
 	"fmt"
 	"log"
 	"net/http"
-	"github.com/ficok/economist/apps/api/internal/database"
-	"github.com/ficok/economist/apps/api/internal/person"
+	"os"
+	"time"
 )
 
 func main() {
@@ -17,7 +17,7 @@ func main() {
 		log.Fatal("DATABASE_URL is not set")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5 * time.Second,)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	pool, err := database.Open(ctx, databaseURL)
@@ -38,8 +38,8 @@ func main() {
 	mux.HandleFunc("DELETE /api/persons/{id}", personHandler.Delete)
 
 	server := &http.Server{
-		Addr:	":8080",
-		Handler: mux,	
+		Addr:    ":8080",
+		Handler: mux,
 	}
 
 	log.Println("API listening on port :8080")

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/ficok/economist/apps/api/internal/httpx"
+	"api/internal/httpx"
 )
 
 type IRepository interface {
