@@ -16,20 +16,20 @@ export interface SearchPersonsParams {
 export function searchPersons(
     params: SearchPersonsParams = {},
 ): Promise<Person[]> {
-    const query = new URLSearchParams();
+    // const query = new URLSearchParams();
 
-    if (params.name) query.set("name", params.name);
-    if (params.surname) query.set("surname", params.surname);
-    if (params.page !== undefined) {
-        query.set("page", String(params.page));
-    }
-    if (params.page_size !== undefined) {
-        query.set("page_size", String(params.page_size));
-    }
+    // if (params.name) query.set("name", params.name);
+    // if (params.surname) query.set("surname", params.surname);
+    // if (params.page !== undefined) {
+    //     query.set("page", String(params.page));
+    // }
+    // if (params.page_size !== undefined) {
+    //     query.set("page_size", String(params.page_size));
+    // }
 
-    const suffix = query.size > 0 ? `?${query.toString()}` : "";
+    // const suffix = query.size > 0 ? `?${query.toString()}` : "";
 
-    return apiClient.get<Person[]>(`/api/persons${suffix}`);
+    return apiClient.post<Person[]>(`/api/persons/search`, params);
 }
 
 export function createPerson(
