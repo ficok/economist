@@ -9,18 +9,18 @@ import (
 	"api/internal/httpx"
 )
 
-type IRepository interface {
+type IService interface {
 	Search(ctx context.Context, params SearchParams) ([]Person, error)
 	Add(ctx context.Context, data Person) (int64, error)
 	Delete(ctx context.Context, ID int64) error
 }
 
 type Handler struct {
-	repo IRepository
+	service IService
 }
 
-func NewHandler(repo IRepository) *Handler {
-	return &Handler{repo: repo}
+func NewHandler(service IService) *Handler {
+	return &Handler{service: service}
 }
 
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +57,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		params.PageSize = value
 	}
 
-	persons, err := h.repo.Search(r.Context(), params)
+	persons, err := h.service.Search(r.Context(), params)
 	if err != nil {
 		http.Error(w, "falied to search persons", http.StatusInternalServerError)
 		return
@@ -86,7 +86,7 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := h.repo.Add(r.Context(), input)
+	id, err := h.service.Add(r.Context(), input)
 	if err != nil {
 		httpx.WriteError(
 			w,
@@ -116,7 +116,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.repo.Delete(r.Context(), id)
+	err = h.service.Delete(r.Context(), id)
 	if err != nil {
 		httpx.WriteError(
 			w,
