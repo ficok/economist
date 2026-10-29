@@ -2,6 +2,7 @@ package person
 
 import (
 	"context"
+	"errors"
 )
 
 type IRepository interface {
@@ -19,28 +20,34 @@ func NewService(repo IRepository) *Service {
 }
 
 func (s *Service) Search(ctx context.Context, params SearchParams) ([]Person, error) {
-	persons, err := s.repo.Search(ctx, params)
-	if err != nil {
-		return nil, err
-	}
-
-	return persons, nil
+	return s.repo.Search(ctx, params)
 }
 
 func (s *Service) Add(ctx context.Context, data Person) (int64, error) {
-	ID, err := s.repo.Add(ctx, data)
-	if err != nil {
-		return 0, err
-	}
-
-	return ID, nil
+	return s.repo.Add(ctx, data)
 }
 
 func (s *Service) Delete(ctx context.Context, ID int64) error {
-	err := s.repo.Delete(ctx, ID)
-	if err != nil {
-		return err
+	return s.repo.Delete(ctx, ID)
+}
+
+func (s *Service) ValidateCreateInput(data Person) error {
+	var err error
+	if data.Name == "" {
+		err = errors.New("Name cannot be empty")
+	} else if len(data.Name) > 30 {
+		err = errors.New("Name cannot be longer than 30 characters")
 	}
 
+	if data.Surname == "" {
+		err = errors.New("Surname cannot be empty\n" + err.Error())
+	}
+	if len(data.Surname) > 30 {
+		err = errors.New("Surname cannot be longer than 30 characters\n" + err.Error())
+	}
+
+	return err
+}
+func (s *Service) ValidateSearchParams(data SearchParams) error {
 	return nil
 }

@@ -28,15 +28,12 @@ func main() {
 	defer pool.Close()
 
 	personRepo := person.NewRepository(pool)
-	personHandler := person.NewHandler(personRepo)
+	personService := person.NewService(personRepo)
+	personHandler := person.NewHandler(personService)
 
 	r := chi.NewRouter()
 	r.Route("/api", func(r chi.Router) {
-		r.Route("/persons", func(r chi.Router) {
-			r.Get("/", personHandler.Search)
-			r.Post("/", personHandler.Add)
-			r.Delete("/{id}", personHandler.Delete)
-		})
+		r.Mount("/persons", personHandler.Routes())
 	})
 
 	server := &http.Server{
