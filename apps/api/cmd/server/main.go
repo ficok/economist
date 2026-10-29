@@ -4,11 +4,12 @@ import (
 	"api/internal/database"
 	"api/internal/person"
 	"context"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 func main() {
@@ -26,25 +27,26 @@ func main() {
 	}
 	defer pool.Close()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintln(w, `{"status": "ok"}`)
-	})
 	personRepo := person.NewRepository(pool)
 	personHandler := person.NewHandler(personRepo)
-	mux.HandleFunc("GET /api/persons", personHandler.Search)
-	mux.HandleFunc("POST /api/persons", personHandler.Add)
-	mux.HandleFunc("DELETE /api/persons/{id}", personHandler.Delete)
+
+	r := chi.NewRouter()
+	r.Route("/api", func(r chi.Router) {
+		r.Route("/persons", func(r chi.Router) {
+			r.Get("/", personHandler.Search)
+			r.Post("/", personHandler.Add)
+			r.Delete("/{id}", personHandler.Delete)
+		})
+	})
 
 	server := &http.Server{
 		Addr:    ":8080",
-		Handler: mux,
+		Handler: r,
 	}
-
-	log.Println("API listening on port :8080")
 
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+
+	log.Println("API listening on port :8080")
 }
