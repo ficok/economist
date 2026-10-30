@@ -1,7 +1,6 @@
 import { PersonForm } from "../components/PersonForm"
 
-import { usePersons } from "../hooks/usePersons";
-import { useDeletePerson } from "../hooks/useDeletePerson"
+import { usePersons, useDeletePerson } from "../hooks";
 
 export function PersonsPage() {
     const {

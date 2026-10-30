@@ -1,11 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { personApi } from "./api";
+import type { SearchPersonsParams } from "./types"
 
-export function usePersons() {
+
+export function usePersons(params: SearchPersonsParams = {}) {
     return useQuery({
-        queryKey: ["persons"],
-        queryFn: () => personApi.search,
-    });
+        queryKey: ["persons", "search", params],
+        queryFn: () => personApi.search(params)
+    })
 }
 
 export function useDeletePerson() {

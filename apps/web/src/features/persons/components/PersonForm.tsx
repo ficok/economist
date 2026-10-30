@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod"
 import { personSchema, type PersonFormValues } from "../schemas/personSchema";
-import { useCreatePerson } from "../hooks/useCreatePerson";
+import { useCreatePerson } from "../hooks";
 
 export function PersonForm() {
     const mutation = useCreatePerson();
