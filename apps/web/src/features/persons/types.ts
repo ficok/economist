@@ -15,3 +15,10 @@ export interface CreatePersonResponse {
     name: string;
     surname: string;
 }
+
+export interface SearchPersonsParams {
+    name?: string;
+    surname?: string;
+    page?: number;
+    page_size?: number;
+}

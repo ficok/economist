@@ -3,14 +3,8 @@ import { client } from "@/shared/http/client";
 import type {
     CreatePersonInput,
     Person,
+    SearchPersonsParams,
 } from "./types";
-
-export interface SearchPersonsParams {
-    name?: string;
-    surname?: string;
-    page?: number;
-    page_size?: number;
-}
 
 export const personApi = {
     search: (params: SearchPersonsParams) =>
