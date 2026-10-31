@@ -1,5 +1,4 @@
 import { usePersons, useDeletePerson } from "@/features/persons/hooks"
-import type React from "react";
 import { PersonsSearchParams } from "./PersonSearchParamsForm"
 import { emptySearchPersonsParams, type SearchPersonsParams } from "@/features/persons/types";
 import { useState } from "react";
