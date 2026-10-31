@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form"
-import { emptySearchPersonsParams, type SearchPersonsParams, searchPersonsParamsSchema } from "@/features/persons/types"
-import { zodResolver } from "@hookform/resolvers/zod"
+import { emptySearchPersonsParams, type SearchPersonsParams, searchPersonsParamsSchema } from "@/features/persons/types";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, TextInput } from "@mantine/core";
 
 type Props = {
     initial: SearchPersonsParams;
@@ -19,10 +20,18 @@ export function PersonsSearchParams({ initial, onSearch }: Props) {
 
     return (
         <form onSubmit={handleSubmit(onSearch)}>
-            <input {...register("name")} />
-            <input {...register("surname")} />
-            <button type="submit">Search</button>
-            <button type="submit" onClick={() => reset(emptySearchPersonsParams)}>Clear</button>
+            <TextInput
+                label="Name"
+                placeholder="Filter by first name"
+                {...register("name")}/>
+            
+            <TextInput 
+                label="Surname"
+                placeholder="Filter by surname"
+                {...register("surname")}
+            />
+            <Button type="submit">Search</Button>
+            <Button type="submit" onClick={() => reset(emptySearchPersonsParams)}>Clear</Button>
         </form>
     );
 }

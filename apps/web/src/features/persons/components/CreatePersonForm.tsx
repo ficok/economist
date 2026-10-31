@@ -2,6 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createPersonSchema, type CreatePerson } from "../types";
 import { useCreatePerson } from "../hooks";
+import { Button, TextInput } from "@mantine/core";
 
 type CreatePersonFormProps = { onDone: () => void; }
 
@@ -34,7 +35,15 @@ export function CreatePersonForm({ onDone }: CreatePersonFormProps) {
         <section>
             <h2> Add person </h2>
             <form onSubmit={handleSubmit(onSubmit)} noValidate>
-                <div>
+                <TextInput
+                    label="Name"
+                    placeholder="Enter the first name"
+                    withAsterisk
+                    {...register("name")} />
+                {errors.name && (
+                    <p role="alert">{errors.name.message}</p>
+                )}
+                {/* <div>
                     <label htmlFor="person-name">Name</label>
                     <input
                         id="person-name"
@@ -44,9 +53,16 @@ export function CreatePersonForm({ onDone }: CreatePersonFormProps) {
                     {errors.name && (
                         <p role="alert">{errors.name.message}</p>
                     )}
-                </div>
-
-                <div>
+                </div> */}
+                <TextInput
+                    label="Surname"
+                    placeholder="Enter the surname"
+                    withAsterisk
+                    {...register("surname")} />
+                {errors.surname && (
+                    <p role="alert">{errors.surname.message}</p>
+                )}
+                {/* <div>
                     <label htmlFor="person-surname">Surname</label>
                     <input
                         id="person-surname"
@@ -56,7 +72,7 @@ export function CreatePersonForm({ onDone }: CreatePersonFormProps) {
                     {errors.surname && (
                         <p role="alert">{errors.surname.message}</p>
                     )}
-                </div>
+                </div> */}
 
                 {mutation.isError && (
                     <p role="alert">Failed to add person: {mutation.error.message}</p>
@@ -64,10 +80,10 @@ export function CreatePersonForm({ onDone }: CreatePersonFormProps) {
                 {mutation.isSuccess && (
                     <p role="status">Person added successfully</p>
                 )}
-                <button
+                <Button
                     type="submit"
                     disabled={isSubmitting || mutation.isPending}
-                >{mutation.isPending ? "Adding..." : "Add person"}</button>
+                >{mutation.isPending ? "Adding..." : "Add person"}</Button>
             </form>
         </section>
     );

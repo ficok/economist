@@ -2,8 +2,8 @@ import { usePersons, useDeletePerson } from "@/features/persons/hooks"
 import { PersonsSearchParams } from "./PersonSearchParamsForm"
 import { emptySearchPersonsParams, type SearchPersonsParams } from "@/features/persons/types";
 import { useState } from "react";
-import { modals } from "@mantine/modals"
-import { Text } from "@mantine/core"
+import { modals } from "@mantine/modals";
+import { Text, Button } from "@mantine/core";
 
 export function PersonsTable() {
     const deleteMutation = useDeletePerson();
@@ -47,8 +47,10 @@ export function PersonsTable() {
                         persons.map((person) => (
                             <li key={person.id}>
                                 {person.name} {person.surname}{" "}
-                                <button
+                                <Button
                                     type="button"
+                                    variant="outline"
+                                    size="compact-xs"
                                     disabled={deleteMutation.isPending}
                                     onClick={() => {
                                         modals.openConfirmModal({
@@ -59,7 +61,7 @@ export function PersonsTable() {
                                             onConfirm: () => deleteMutation.mutate(person.id),
                                         });
                                     }}
-                                >Delete</button>
+                                >Delete</Button>
                             </li>
                         ))
                     }
