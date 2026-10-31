@@ -1,24 +1,35 @@
-export interface Person {
-    id: number;
-    name: string;
-    surname: string;
-    created_at: string;
-}
+import { z } from "zod";
+export const createPersonSchema = z.object({
+    name: z
+        .string()
+        .trim()
+        .min(1, "Name is required")
+        .max(30, "Name must be at most 30 characters"),
+    surname: z
+        .string()
+        .trim()
+        .min(1, "Surname is required")
+        .max(30, "Surname must be at most 30 characters"),
+});
 
-export interface CreatePersonInput {
-    name: string;
-    surname: string;
-}
+export const searchPersonsParamsSchema = z.object({
+    name: z
+        .string()
+        .trim(),
+    surname: z
+        .string()
+        .trim(),
+});
 
-export interface CreatePersonResponse {
-    id: number;
-    name: string;
-    surname: string;
-}
+export const personSchema = z.object({
+    id: z.number().lt(0),
+    name: z.string().trim(),
+    surname: z.string().trim(),
+    createdAt: z.date(),
+})
 
-export interface SearchPersonsParams {
-    name?: string;
-    surname?: string;
-    page?: number;
-    page_size?: number;
-}
+export type Person = z.infer<typeof personSchema>
+export type CreatePerson = z.infer<typeof createPersonSchema>;
+export type SearchPersonsParams = z.infer<typeof searchPersonsParamsSchema>;
+
+export const emptySearchPersonsParams: SearchPersonsParams = { name: "", surname: "", }
