@@ -3,7 +3,9 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { createPersonSchema, type CreatePerson } from "../types";
 import { useCreatePerson } from "../hooks";
 
-export function PersonForm() {
+type CreatePersonFormProps = { onDone: () => void; }
+
+export function CreatePersonForm({ onDone }: CreatePersonFormProps) {
     const mutation = useCreatePerson();
 
     const {
@@ -21,7 +23,7 @@ export function PersonForm() {
 
     async function onSubmit(values: CreatePerson) {
         try {
-            await mutation.mutateAsync(values);
+            await mutation.mutateAsync(values, { onSuccess: onDone });
             reset();
         } catch {
             // mutation error displayed below
