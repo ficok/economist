@@ -2,6 +2,8 @@ import { usePersons, useDeletePerson } from "@/features/persons/hooks"
 import { PersonsSearchParams } from "./PersonSearchParamsForm"
 import { emptySearchPersonsParams, type SearchPersonsParams } from "@/features/persons/types";
 import { useState } from "react";
+import { modals } from "@mantine/modals"
+import { Text } from "@mantine/core"
 
 export function PersonsTable() {
     const deleteMutation = useDeletePerson();
@@ -49,8 +51,13 @@ export function PersonsTable() {
                                     type="button"
                                     disabled={deleteMutation.isPending}
                                     onClick={() => {
-                                        const confirmed = window.confirm(`Delete ${person.name} ${person.surname}?`);
-                                        if (confirmed) deleteMutation.mutate(person.id);
+                                        modals.openConfirmModal({
+                                            title: "Delete person",
+                                            children: <Text size="sm">Delete {person.name} {person.surname}? This cannot be undone.</Text>,
+                                            labels: { confirm: "Delete", cancel: "Cancel" },
+                                            confirmProps: { color: "red" },
+                                            onConfirm: () => deleteMutation.mutate(person.id),
+                                        });
                                     }}
                                 >Delete</button>
                             </li>
