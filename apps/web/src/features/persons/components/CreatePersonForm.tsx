@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod"
-import { personSchema, type PersonFormValues } from "../schemas/personSchema";
+import { createPersonSchema, type CreatePerson } from "../types";
 import { useCreatePerson } from "../hooks";
 
 export function PersonForm() {
@@ -11,15 +11,15 @@ export function PersonForm() {
         handleSubmit,
         reset,
         formState: { errors, isSubmitting },
-    } = useForm<PersonFormValues>({
-        resolver: zodResolver(personSchema),
+    } = useForm<CreatePerson>({
+        resolver: zodResolver(createPersonSchema),
         defaultValues: {
             name: "",
             surname: "",
         },
     });
 
-    async function onSubmit(values: PersonFormValues) {
+    async function onSubmit(values: CreatePerson) {
         try {
             await mutation.mutateAsync(values);
             reset();
