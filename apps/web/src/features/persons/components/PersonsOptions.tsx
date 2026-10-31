@@ -8,7 +8,6 @@ export function PersonsOptions() {
                 type="button"
                 onClick={() => {
                     const id = modals.open({
-                        title: "New person",
                         children: <CreatePersonForm onDone={() => modals.close(id)} />
                     });
                 }}>
