@@ -1,8 +1,6 @@
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod"
 import { createPersonSchema, type CreatePerson } from "../types";
 import { useCreatePerson } from "../hooks";
-import { Button, TextInput } from "@mantine/core";
+import { TextInput } from "@mantine/core";
 import { Form } from "@/shared/components/form";
 
 type CreatePersonFormProps = { onDone: () => void; }
