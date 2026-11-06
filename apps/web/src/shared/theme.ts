@@ -1,4 +1,4 @@
-import { Button, createTheme } from "@mantine/core"
+import { Button, createTheme, Modal } from "@mantine/core"
 
 export const theme = createTheme({
     fontFamily: 'Georgia, serif',
@@ -18,5 +18,13 @@ export const theme = createTheme({
         Button: Button.extend({
             defaultProps: { variant: 'filled', size: 'sm' }
         }),
+        Modal: Modal.extend({
+            styles: {
+                title: {
+                    fontWeight: 700,
+                    fontSize: 'var(--mantine-font-size-xl)'
+                }
+            }
+        })
     }
 });
