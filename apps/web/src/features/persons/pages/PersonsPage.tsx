@@ -1,4 +1,4 @@
-import { PersonsTable } from "@/features/persons/components/PersonTable";
+import { PersonsTable } from "@/features/persons/components/PersonTable2";
 import { PersonsOptions } from "@/features/persons/components/PersonsOptions"
 import { Card } from "@/shared/components/card";
 

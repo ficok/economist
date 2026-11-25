@@ -7,6 +7,9 @@ import "@mantine/core/styles.css"
 import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals"
 import { theme } from "@/shared/theme"
+import '@mantine/core/styles.layer.css';
+import 'mantine-datatable/styles.layer.css'
+import '@/shared/components/layout.css'
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>

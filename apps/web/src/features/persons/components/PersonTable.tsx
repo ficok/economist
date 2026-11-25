@@ -42,30 +42,39 @@ export function PersonsTable() {
             {persons.length === 0 ? (
                 <p>No persons found.</p>   
             ) : (
-                <ul>
+                <table>
                     {
                         persons.map((person) => (
-                            <li key={person.id}>
-                                {person.name} {person.surname}{" "}
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="compact-xs"
-                                    disabled={deleteMutation.isPending}
-                                    onClick={() => {
-                                        modals.openConfirmModal({
-                                            title: "Delete person",
-                                            children: <Text size="sm">Delete {person.name} {person.surname}? This cannot be undone.</Text>,
-                                            labels: { confirm: "Delete", cancel: "Cancel" },
-                                            confirmProps: { color: "red" },
-                                            onConfirm: () => deleteMutation.mutate(person.id),
-                                        });
-                                    }}
-                                >Delete</Button>
-                            </li>
+                            <tr>
+                                <th></th>
+                            </tr>
                         ))
                     }
-                </ul>
+                </table>
+                // <ul>
+                //     {
+                //         persons.map((person) => (
+                //             <li key={person.id}>
+                //                 {person.name} {person.surname}{" "}
+                //                 <Button
+                //                     type="button"
+                //                     variant="outline"
+                //                     size="compact-xs"
+                //                     disabled={deleteMutation.isPending}
+                //                     onClick={() => {
+                //                         modals.openConfirmModal({
+                //                             title: "Delete person",
+                //                             children: <Text size="sm">Delete {person.name} {person.surname}? This cannot be undone.</Text>,
+                //                             labels: { confirm: "Delete", cancel: "Cancel" },
+                //                             confirmProps: { color: "red" },
+                //                             onConfirm: () => deleteMutation.mutate(person.id),
+                //                         });
+                //                     }}
+                //                 >Delete</Button>
+                //             </li>
+                //         ))
+                //     }
+                // </ul>
             )}
             {deleteMutation.isError && (<p role="alert">Failed to delete person: {deleteMutation.error.message}</p>)}
         </main>
