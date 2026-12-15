@@ -38,6 +38,14 @@ export function CreatePersonForm({ onDone }: CreatePersonFormProps) {
                         placeholder="Enter the surname"
                         withAsterisk
                         {...register("surname")} />
+                    <TextInput
+                        label="Email" placeholder="Enter the email"
+                        {...register("email")}
+                    />
+                    <TextInput
+                        label="Phone" placeholder="Enter the phone number"
+                        {...register("phone")}
+                    />
                     {errors.surname && (
                         <p role="alert">{errors.surname.message}</p>
                     )}

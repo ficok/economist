@@ -12,7 +12,7 @@ const COLUMNS_KEY = 'persons-table';
 export function PersonsTable() {
     const [page, setPage] = useState(1);
     const [sortStatus, setSortStatus] =
-    useState<DataTableSortStatus<Person>>({ columnAccessor: 'lastName', direction: 'asc' });
+    useState<DataTableSortStatus<Person>>({ columnAccessor: 'surname', direction: 'asc' });
     const [params, setParams] = useState<SearchPersonsParams>(emptySearchPersonsParams);
 
     const { data, isFetching } = usePersons(params);
@@ -23,8 +23,10 @@ export function PersonsTable() {
         columns: [
         { accessor: 'name', title: 'Name', sortable: true, toggleable: true },
         { accessor: 'surname',  title: 'Surname',  sortable: true, toggleable: true },
+        { accessor: 'email', title: "Email", sortable: true, toggleable: true },
+        { accessor: 'phone', title: "Phone", sortable: false,  toggleable: true },
         {
-            accessor: "actions",
+            accessor: "delete",
             title:"",
             textAlign: "right",
             width: 60,

@@ -21,7 +21,7 @@ func (r *Repository) Search(
 	params SearchParams,
 ) ([]Person, error) {
 	query := sq.
-		Select("id", "name", "surname", "created_at").
+		Select("id", "name", "surname", "email", "phone", "created_at").
 		From("persons").
 		Where(sq.Eq{"deleted": false}).
 		PlaceholderFormat(sq.Dollar)
@@ -29,9 +29,14 @@ func (r *Repository) Search(
 	if params.Name != nil && *params.Name != "" {
 		query = query.Where(sq.Expr("name ILIKE ?", "%"+*params.Name+"%"))
 	}
-
 	if params.Surname != nil && *params.Surname != "" {
 		query = query.Where(sq.Expr("surname ILIKE ?", "%"+*params.Surname+"%"))
+	}
+	if params.Email != nil && *params.Email != "" {
+		query = query.Where(sq.Expr("email ILIKE ?", "%"+*params.Email+"%"))
+	}
+	if params.Phone != nil && *params.Phone != "" {
+		query = query.Where(sq.Expr("phone ILIKE ?", "%"+*params.Phone+"%"))
 	}
 
 	if params.Keyword != nil && *params.Keyword != "" {
@@ -39,6 +44,7 @@ func (r *Repository) Search(
 		match := sq.Or{
 			sq.ILike{"name": pattern},
 			sq.ILike{"surname": pattern},
+			sq.ILike{"phone": pattern},
 		}
 		query = query.Where(match)
 	}
@@ -75,6 +81,8 @@ func (r *Repository) Search(
 			&p.ID,
 			&p.Name,
 			&p.Surname,
+			&p.Email,
+			&p.Phone,
 			&p.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan person: %w", err)
@@ -93,8 +101,8 @@ func (r *Repository) Search(
 func (r *Repository) Add(ctx context.Context, data Person) (int64, error) {
 	query, args, err := sq.
 		Insert("persons").
-		Columns("name", "surname").
-		Values(data.Name, data.Surname).
+		Columns("name", "surname", "email", "phone").
+		Values(data.Name, data.Surname, data.Email, data.Phone).
 		Suffix("returning id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
