@@ -14,6 +14,7 @@ type Person struct {
 type SearchParams struct {
 	Name     *string
 	Surname  *string
+	Keyword  *string
 	Page     int
 	PageSize int
 }

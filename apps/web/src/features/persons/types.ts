@@ -19,6 +19,9 @@ export const searchPersonsParamsSchema = z.object({
     surname: z
         .string()
         .trim(),
+    keyword: z
+        .string()
+        .trim(),
 });
 
 export const personSchema = z.object({
@@ -32,4 +35,4 @@ export type Person = z.infer<typeof personSchema>
 export type CreatePerson = z.infer<typeof createPersonSchema>;
 export type SearchPersonsParams = z.infer<typeof searchPersonsParamsSchema>;
 
-export const emptySearchPersonsParams: SearchPersonsParams = { name: "", surname: "", }
+export const emptySearchPersonsParams: SearchPersonsParams = { name: "", surname: "", keyword: ""}

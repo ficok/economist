@@ -21,15 +21,20 @@ export function PersonsSearchParams({ initial, onSearch }: Props) {
             {({ register }) => (
                 <>
                     <TextInput
-                        label="Name"
-                        placeholder="Filter by name"
-                        {...register("name")}
+                        label="Keyword"
+                        placeholder="Name, surname or phone"
+                        {...register("keyword")}
                     />
-                    <TextInput
-                        label="Surname"
-                        placeholder="Filter by surname"
-                        {...register("surname")}
-                    />
+                        {/* <TextInput
+                            label="Name"
+                            placeholder="Filter by name"
+                            {...register("name")}
+                        />
+                        <TextInput
+                            label="Surname"
+                            placeholder="Filter by surname"
+                            {...register("surname")}
+                        /> */}
                 </>
             )}
         </Form>

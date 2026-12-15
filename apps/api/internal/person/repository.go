@@ -3,6 +3,7 @@ package person
 import (
 	"context"
 	"fmt"
+
 	sq "github.com/Masterminds/squirrel"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -31,6 +32,15 @@ func (r *Repository) Search(
 
 	if params.Surname != nil && *params.Surname != "" {
 		query = query.Where(sq.Expr("surname ILIKE ?", "%"+*params.Surname+"%"))
+	}
+
+	if params.Keyword != nil && *params.Keyword != "" {
+		pattern := "%" + *params.Keyword + "%"
+		match := sq.Or{
+			sq.ILike{"name": pattern},
+			sq.ILike{"surname": pattern},
+		}
+		query = query.Where(match)
 	}
 
 	query = query.OrderBy("id asc")
@@ -111,7 +121,7 @@ func (r *Repository) Delete(ctx context.Context, ID int64) error {
 		Where(sq.Eq{"deleted": false}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	
+
 	if err != nil {
 		return err
 	}
