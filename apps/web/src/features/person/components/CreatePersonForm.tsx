@@ -1,5 +1,5 @@
-import { createPersonSchema, type CreatePerson } from "@/features/persons/types";
-import { useCreatePerson } from "@/features/persons/hooks";
+import { createPersonSchema, type CreatePerson } from "@/features/person/types";
+import { useCreatePerson } from "@/features/person/hooks";
 import { TextInput } from "@mantine/core";
 import { Form } from "@/shared/components/form";
 

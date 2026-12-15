@@ -9,7 +9,7 @@ import { IconTrash } from "@tabler/icons-react";
 
 const COLUMNS_KEY = 'persons-table';
 
-export function PersonsTable() {
+export function PersonTable() {
     const [page, setPage] = useState(1);
     const [sortStatus, setSortStatus] =
     useState<DataTableSortStatus<Person>>({ columnAccessor: 'surname', direction: 'asc' });

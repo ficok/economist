@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { personApi } from "./api";
-import { emptySearchPersonsParams, type SearchPersonsParams } from "@/features/persons/types"
+import { emptySearchPersonsParams, type SearchPersonsParams } from "@/features/person/types"
 
 
 export function usePersons(params: SearchPersonsParams = emptySearchPersonsParams) {

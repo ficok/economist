@@ -1,8 +1,8 @@
 import { modals } from "@mantine/modals";
-import { CreatePersonForm } from "@/features/persons/components/CreatePersonForm";
+import { CreatePersonForm } from "@/features/person/components/CreatePersonForm";
 import { Button } from "@mantine/core";
 
-export function PersonsOptions() {
+export function PersonOptions() {
     return (
         <section>
             <Button

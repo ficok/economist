@@ -1,4 +1,4 @@
-import { emptySearchPersonsParams, type SearchPersonsParams, searchPersonsParamsSchema } from "@/features/persons/types";
+import { emptySearchPersonsParams, type SearchPersonsParams, searchPersonsParamsSchema } from "@/features/person/types";
 import { TextInput} from "@mantine/core";
 import { Form } from "@/shared/components/form"
 
