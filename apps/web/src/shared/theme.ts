@@ -1,7 +1,7 @@
 import { Button, createTheme, Modal } from "@mantine/core"
 
 export const theme = createTheme({
-    fontFamily: 'Georgia, serif',
+    fontFamily: 'Merriweather 24pt, serif',
     defaultRadius: 'md',
     colors: {
         economist: [  
