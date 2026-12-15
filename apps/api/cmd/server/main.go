@@ -41,9 +41,8 @@ func main() {
 		Handler: r,
 	}
 
+	log.Println("API listening on port :8080")
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
-
-	log.Println("API listening on port :8080")
 }
