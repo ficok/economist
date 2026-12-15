@@ -3,6 +3,7 @@ package main
 import (
 	"api/internal/database"
 	"api/internal/person"
+	"api/internal/user"
 	"context"
 	"log"
 	"net/http"
@@ -31,9 +32,14 @@ func main() {
 	personService := person.NewService(personRepo)
 	personHandler := person.NewHandler(personService)
 
+	userRepo := user.NewRepository(pool)
+	userService := user.NewService(userRepo)
+	userHandler := user.NewHandler(userService)
+
 	r := chi.NewRouter()
 	r.Route("/api", func(r chi.Router) {
 		r.Mount("/persons", personHandler.Routes())
+		r.Mount("/users", userHandler.Routes())
 	})
 
 	server := &http.Server{
