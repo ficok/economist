@@ -1,82 +1,68 @@
-import { usePersons, useDeletePerson } from "@/features/persons/hooks"
-import { PersonsSearchParams } from "./PersonSearchParamsForm"
-import { emptySearchPersonsParams, type SearchPersonsParams } from "@/features/persons/types";
 import { useState } from "react";
+import { DataTable, useDataTableColumns, type DataTableSortStatus } from "mantine-datatable";
+import { emptySearchPersonsParams, type Person, type SearchPersonsParams } from "../types";
+import { useDeletePerson, usePersons } from "../hooks";
+import { PersonsSearchParams } from "./PersonSearchParamsForm";
+import { ActionIcon, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import { Text, Button } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
+
+const COLUMNS_KEY = 'persons-table';
 
 export function PersonsTable() {
-    const deleteMutation = useDeletePerson();
-
+    const [page, setPage] = useState(1);
+    const [sortStatus, setSortStatus] =
+    useState<DataTableSortStatus<Person>>({ columnAccessor: 'lastName', direction: 'asc' });
     const [params, setParams] = useState<SearchPersonsParams>(emptySearchPersonsParams);
 
-    const {
-        data: persons,
-        isPending,
-        isError,
-        error,
-    } = usePersons(params);
+    const { data, isFetching } = usePersons(params);
+    const deleteMutation = useDeletePerson();
 
-    if (isPending) {
-        return (
-            <main>
-                <h1>Persons</h1>
-                <p>Loading persons...</p>
-            </main>
-        );
-    }
-
-    if (isError) {
-        return (
-            <main>
-                <h1>Persons</h1>
-                <p role="alert">Failed to load persons: {error.message}</p>
-            </main>
-        )
-    }
+    const { effectiveColumns } = useDataTableColumns<Person>({
+        key: COLUMNS_KEY,
+        columns: [
+        { accessor: 'name', title: 'Name', sortable: true, toggleable: true },
+        { accessor: 'surname',  title: 'Surname',  sortable: true, toggleable: true },
+        {
+            accessor: "actions",
+            title:"",
+            textAlign: "right",
+            width: 60,
+            render: (person) => (
+                <ActionIcon
+                    color="red" variant="subtle"
+                    onClick={() => {
+                        modals.openConfirmModal({
+                            title: "Delete person",
+                            children: <Text size="sm">Delete {person.name} {person.surname}?</Text>,
+                            labels: { confirm: "Delete", cancel: "Cancel" },
+                            confirmProps: { color: "red" },
+                            onConfirm: () => deleteMutation.mutate(person.id),
+                        });
+                    }}>
+                    <IconTrash size={16}/>
+                </ActionIcon>
+            ),
+        }
+        // ...
+        ],
+    });
 
     return (
-        <main>
-            <h1>Persons</h1>
+        <>
             <PersonsSearchParams initial={params} onSearch={setParams} />
-            {persons.length === 0 ? (
-                <p>No persons found.</p>   
-            ) : (
-                <table>
-                    {
-                        persons.map((person) => (
-                            <tr>
-                                <th></th>
-                            </tr>
-                        ))
-                    }
-                </table>
-                // <ul>
-                //     {
-                //         persons.map((person) => (
-                //             <li key={person.id}>
-                //                 {person.name} {person.surname}{" "}
-                //                 <Button
-                //                     type="button"
-                //                     variant="outline"
-                //                     size="compact-xs"
-                //                     disabled={deleteMutation.isPending}
-                //                     onClick={() => {
-                //                         modals.openConfirmModal({
-                //                             title: "Delete person",
-                //                             children: <Text size="sm">Delete {person.name} {person.surname}? This cannot be undone.</Text>,
-                //                             labels: { confirm: "Delete", cancel: "Cancel" },
-                //                             confirmProps: { color: "red" },
-                //                             onConfirm: () => deleteMutation.mutate(person.id),
-                //                         });
-                //                     }}
-                //                 >Delete</Button>
-                //             </li>
-                //         ))
-                //     }
-                // </ul>
-            )}
-            {deleteMutation.isError && (<p role="alert">Failed to delete person: {deleteMutation.error.message}</p>)}
-        </main>
-    )
+            <DataTable
+            records={data ?? []}
+            columns={effectiveColumns}
+            storeColumnsKey={COLUMNS_KEY}
+            totalRecords={data?.length}
+            recordsPerPage={20}
+            page={page}
+            onPageChange={setPage}
+            sortStatus={sortStatus}
+            onSortStatusChange={(s) => { setSortStatus(s); setPage(1); }}
+            fetching={isFetching}
+            />
+        </>
+    );
 }
