@@ -6,6 +6,7 @@ import {
 } from "react-router";
 import { PersonsPage } from "@/features/person/pages/PersonsPage";
 import { UsersPage } from "@/features/user/pages/UsersPage";
+import { AppLayout } from "./shared/components/AppLayout";
 
 function NotFoundPage() {
     return (
@@ -22,11 +23,12 @@ function App() {
             <Routes>
                 <Route
                     path="/"
-                    element={<Navigate to="/person" replace />}
-                />
-                <Route path="/person" element={<PersonsPage />} />
-                <Route path="/user" element={<UsersPage />} />
-                <Route path="*" element={<NotFoundPage />} />
+                    element={<Navigate to="/person" replace />}/>
+                <Route element={<AppLayout/>} >
+                    <Route path="/person" element={<PersonsPage />} />
+                    <Route path="/user" element={<UsersPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                </Route>
             </Routes>
         </BrowserRouter>
     );
