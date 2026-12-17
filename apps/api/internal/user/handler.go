@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -43,6 +44,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 
 	if err := decoder.Decode(&input); err != nil {
 		httpx.WriteStatus(w, http.StatusBadRequest)
+		fmt.Println(fmt.Errorf("json decoding: %w", err))
 		return
 	}
 
@@ -69,16 +71,19 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 
 	if err := decoder.Decode(&input); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
+		fmt.Println(fmt.Errorf("json decode: %w", err))
 		return
 	}
 
 	if err := h.service.ValidateCreateInput(input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
+		fmt.Println(fmt.Errorf("input validation: %w", err))
 	}
 
 	response, err := h.service.Add(r.Context(), input)
 	if err != nil {
 		httpx.WriteJSON(w, http.StatusInternalServerError, err.Error())
+		fmt.Println(fmt.Errorf("saving to database: %w", err))
 	}
 
 	httpx.WriteJSON(w, http.StatusCreated, response)
