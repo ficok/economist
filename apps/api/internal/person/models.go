@@ -14,11 +14,12 @@ type Person struct {
 }
 
 type SearchParams struct {
-	Name     *string
-	Surname  *string
-	Keyword  *string
-	Email    *string
-	Phone    *string
-	Page     int
-	PageSize int
+	Name           *string `json:"name"`
+	Surname        *string `json:"surname"`
+	Keyword        *string `json:"keyword"`
+	Email          *string `json:"email"`
+	Phone          *string `json:"phone"`
+	NoAssignedUser *bool   `json:"no_assigned_user"`
+	Page           int     `json:"page"`
+	PageSize       int     `json:"page_size"`
 }

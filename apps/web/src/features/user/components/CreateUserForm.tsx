@@ -11,7 +11,7 @@ type CreateUserFormProps = { onDone: () => void; }
 
 export function CreateUserForm({ onDone }: CreateUserFormProps) {
     const mutation = useCreateUser();
-    const { data } = usePersons(emptySearchPersonsParams);
+    const { data } = usePersons({...emptySearchPersonsParams, no_assigned_user: true});
     
     const personSelectData = useMemo(
         () => (data ?? []).map((p) => ({

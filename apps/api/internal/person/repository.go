@@ -38,6 +38,14 @@ func (r *Repository) Search(
 	if params.Phone != nil && *params.Phone != "" {
 		query = query.Where(sq.Expr("phone ILIKE ?", "%"+*params.Phone+"%"))
 	}
+	if params.NoAssignedUser != nil {
+		const hasUser = "exists (select 1 from users where users.person_id = persons.id)"
+		if *params.NoAssignedUser {
+			query = query.Where(sq.Expr("not " + hasUser))
+		} else {
+			query = query.Where(sq.Expr(hasUser))
+		}
+	}
 
 	if params.Keyword != nil && *params.Keyword != "" {
 		pattern := "%" + *params.Keyword + "%"
