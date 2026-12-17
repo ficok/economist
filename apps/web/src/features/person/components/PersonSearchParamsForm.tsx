@@ -25,16 +25,6 @@ export function PersonsSearchParams({ initial, onSearch }: Props) {
                         placeholder="Name, surname or phone"
                         {...register("keyword")}
                     />
-                        {/* <TextInput
-                            label="Name"
-                            placeholder="Filter by name"
-                            {...register("name")}
-                        />
-                        <TextInput
-                            label="Surname"
-                            placeholder="Filter by surname"
-                            {...register("surname")}
-                        /> */}
                 </>
             )}
         </Form>
