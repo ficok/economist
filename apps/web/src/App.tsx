@@ -4,7 +4,8 @@ import {
     Route,
     Routes,
 } from "react-router";
-import { PersonsPage } from "./features/person/pages/PersonsPage";
+import { PersonsPage } from "@/features/person/pages/PersonsPage";
+import { UsersPage } from "@/features/user/pages/UsersPage";
 
 function NotFoundPage() {
     return (
@@ -24,6 +25,7 @@ function App() {
                     element={<Navigate to="/person" replace />}
                 />
                 <Route path="/person" element={<PersonsPage />} />
+                <Route path="/user" element={<UsersPage />} />
                 <Route path="*" element={<NotFoundPage />} />
             </Routes>
         </BrowserRouter>

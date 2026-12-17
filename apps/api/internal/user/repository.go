@@ -93,8 +93,8 @@ func (r *Repository) Search(
 func (r *Repository) Add(ctx context.Context, data User) (int64, error) {
 	query, args, err := sq.
 		Insert("users").
-		Columns("username", "email", "phone", "active").
-		Values(data.Username, data.Email, data.Phone, true).
+		Columns("username", "person_id", "email", "phone", "active").
+		Values(data.Username, data.PersonID, data.Email, data.Phone, true).
 		Suffix("returning id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
