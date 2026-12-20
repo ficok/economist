@@ -45,6 +45,13 @@ export function CreateUserForm({ onDone }: CreateUserFormProps) {
                         {...register("username")}
                     />
                     <TextInput
+                        label="Password"
+                        type="password"
+                        placeholder="Enter password"
+                        withAsterisk
+                        {...register("password")}
+                    />
+                    <TextInput
                         label="Email"
                         placeholder="Enter email"
                         {...register("email")}
@@ -67,7 +74,6 @@ export function CreateUserForm({ onDone }: CreateUserFormProps) {
                                 onBlur={field.onBlur}
                                 error={fieldState.error?.message}
                                 searchable
-                                withAsterisk
                             />
                         )}
                     />

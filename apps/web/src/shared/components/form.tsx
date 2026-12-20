@@ -37,7 +37,7 @@ export function Form<T extends FieldValues>({
             <Group gap="sm" justify="space-between">
                 <Button type="submit">{mainButtonText}</Button>
                 {showAltButton && (
-                    <Button type="submit" onClick={() => form.reset(empty)}>{altButtonText}</Button>
+                    <Button type="button" onClick={() => form.reset(empty)}>{altButtonText}</Button>
                 )}
             </Group>
         </Flex>    

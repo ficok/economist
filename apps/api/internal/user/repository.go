@@ -90,11 +90,11 @@ func (r *Repository) Search(
 	return users, nil
 }
 
-func (r *Repository) Add(ctx context.Context, data User) (int64, error) {
+func (r *Repository) Add(ctx context.Context, data CreateUser) (int64, error) {
 	query, args, err := sq.
 		Insert("users").
-		Columns("username", "person_id", "email", "phone", "active").
-		Values(data.Username, data.PersonID, data.Email, data.Phone, true).
+		Columns("username", "person_id", "email", "phone", "active", "password_hash").
+		Values(data.Username, data.PersonID, data.Email, data.Phone, true, data.Password).
 		Suffix("returning id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -136,4 +136,70 @@ func (r *Repository) Delete(ctx context.Context, ID int64) error {
 	}
 
 	return nil
+}
+
+func (r *Repository) GetByUsername(ctx context.Context, username string) (*User, error) {
+	query, args, err := sq.
+		Select("id", "person_id", "username", "active", "email", "phone", "created_at", "password_hash").
+		From("users").
+		Where(sq.Eq{"username": username}).
+		Where(sq.Eq{"deleted": false}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var u User
+	err = r.pool.
+		QueryRow(ctx, query, args...).
+		Scan(
+			&u.ID,
+			&u.PersonID,
+			&u.Username,
+			&u.Active,
+			&u.Email,
+			&u.Phone,
+			&u.CreatedAt,
+			&u.PasswordHash)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &u, nil
+}
+
+func (r *Repository) GetByID(ctx context.Context, ID int64) (*User, error) {
+	query, args, err := sq.
+		Select("id", "person_id", "username", "active", "email", "phone", "created_at", "password_hash").
+		From("users").
+		Where(sq.Eq{"id": ID}).
+		Where(sq.Eq{"deleted": false}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var u User
+	err = r.pool.
+		QueryRow(ctx, query, args...).
+		Scan(
+			&u.ID,
+			&u.PersonID,
+			&u.Username,
+			&u.Active,
+			&u.Email,
+			&u.Phone,
+			&u.CreatedAt,
+			&u.PasswordHash)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &u, nil
 }

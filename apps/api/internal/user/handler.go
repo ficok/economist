@@ -1,23 +1,22 @@
 package user
 
 import (
+	"api/internal/httpx"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
 
-	"api/internal/httpx"
-
 	"github.com/go-chi/chi/v5"
 )
 
 type IService interface {
 	Search(ctx context.Context, params SearchParams) ([]User, error)
-	Add(ctx context.Context, data User) (int64, error)
+	Add(ctx context.Context, data CreateUser) (int64, error)
 	Delete(ctx context.Context, ID int64) error
 
-	ValidateCreateInput(data User) error
+	ValidateCreateInput(data CreateUser) error
 	ValidateSearchParams(data SearchParams) error
 }
 
@@ -64,7 +63,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
-	var input User
+	var input CreateUser
 
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()

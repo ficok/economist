@@ -1,7 +1,9 @@
 package main
 
 import (
+	"api/internal/auth"
 	"api/internal/database"
+	"api/internal/httpx"
 	"api/internal/person"
 	"api/internal/user"
 	"context"
@@ -28,16 +30,26 @@ func main() {
 	}
 	defer pool.Close()
 
+	hasher := auth.NewArgon2Hasher()
+
 	personRepo := person.NewRepository(pool)
 	personService := person.NewService(personRepo)
 	personHandler := person.NewHandler(personService)
 
 	userRepo := user.NewRepository(pool)
-	userService := user.NewService(userRepo)
+	userService := user.NewService(userRepo, hasher)
 	userHandler := user.NewHandler(userService)
 
+	tokenService := httpx.NewTokenService()
+
+	authService := auth.NewService(userRepo, *tokenService, hasher)
+	authHandler := auth.NewHandler(*authService)
+
 	r := chi.NewRouter()
+	r.Post("/api/auth/login", authHandler.Login)
+	r.Post("/api/users", userHandler.Add)
 	r.Route("/api", func(r chi.Router) {
+		r.Use(httpx.Middleware(tokenService))
 		r.Mount("/persons", personHandler.Routes())
 		r.Mount("/users", userHandler.Routes())
 	})
