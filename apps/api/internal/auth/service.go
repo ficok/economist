@@ -4,6 +4,7 @@ import (
 	"api/internal/httpx"
 	"api/internal/user"
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -39,6 +40,10 @@ func (s *Service) Login(ctx context.Context, request LoginRequest) (string, erro
 	if err != nil {
 		fmt.Println(fmt.Errorf("error retrieving user for %s: %w", request.Username, err))
 		return "", err
+	}
+
+	if !user.Active {
+		return "", errors.New("error retrieving user")
 	}
 
 	same, err := s.hasher.Compare(request.Password, user.PasswordHash)
