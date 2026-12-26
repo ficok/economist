@@ -15,11 +15,16 @@ type TokenService struct {
 	ttl    time.Duration
 }
 
-func NewTokenService() *TokenService {
+func NewTokenService(secret string) (*TokenService, error) {
+	secretBytes := []byte(secret)
+	if len(secretBytes) < 32 {
+		return nil, errors.New("JWT_SECRET must contain at least 32 bytes")
+	}
+
 	return &TokenService{
 		ttl:    time.Hour,
-		secret: []byte("b5206d884ae6bcdb6ed16dbcd0f986e10c564680add0148368fb0dd65b4904a8"),
-	}
+		secret: secretBytes,
+	}, nil
 }
 
 func (s *TokenService) IssueAccessToken(ctx context.Context, userID int64) (string, error) {
@@ -47,14 +52,11 @@ func (s *TokenService) ValidateAccessToken(ctx context.Context, token string) (b
 		jwt.WithIssuer("economist-api"),
 		jwt.WithExpirationRequired())
 	if err != nil {
-		fmt.Println(fmt.Errorf("token parsing: %w", err))
-		return false, err
+		return false, fmt.Errorf("validate access token: %w", err)
 	}
 
 	if claims.ExpiresAt.Time.Compare(time.Now()) != 1 {
-		err = errors.New("token expired")
-		fmt.Println(fmt.Errorf("token parsing: %w", err))
-		return false, err
+		return false, errors.New("token expired")
 	}
 
 	return true, nil

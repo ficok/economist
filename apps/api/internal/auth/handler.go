@@ -3,7 +3,7 @@ package auth
 import (
 	"api/internal/httpx"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -32,12 +32,16 @@ func (s *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	if err := decoder.Decode(&input); err != nil {
 		httpx.WriteStatus(w, http.StatusBadRequest)
-		fmt.Println(fmt.Errorf("json decoding: %w", err))
+		return
 	}
 
 	token, err := s.authService.Login(r.Context(), input)
+	if errors.Is(err, ErrInvalidCredentials) {
+		httpx.WriteStatus(w, http.StatusUnauthorized)
+		return
+	}
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, err.Error())
+		httpx.WriteStatus(w, http.StatusInternalServerError)
 		return
 	}
 

@@ -76,13 +76,13 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.service.ValidateCreateInput(input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
-		fmt.Println(fmt.Errorf("input validation: %w", err))
+		return
 	}
 
 	response, err := h.service.Add(r.Context(), input)
 	if err != nil {
 		httpx.WriteJSON(w, http.StatusInternalServerError, err.Error())
-		fmt.Println(fmt.Errorf("saving to database: %w", err))
+		return
 	}
 
 	httpx.WriteJSON(w, http.StatusCreated, response)
@@ -90,8 +90,8 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id < 0 {
-		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
+	if err != nil || id <= 0 {
+		httpx.WriteStatus(w, http.StatusBadRequest)
 		return
 	}
 

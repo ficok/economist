@@ -21,8 +21,8 @@ type CreateUser struct {
 }
 
 type SearchParams struct {
-	Keyword  *string
-	Active   *bool
-	Page     int
-	PageSize int
+	Keyword  *string `json:"keyword"`
+	Active   *bool   `json:"active"`
+	Page     int     `json:"page"`
+	PageSize int     `json:"page_size"`
 }

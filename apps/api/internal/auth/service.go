@@ -6,7 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 )
+
+var ErrInvalidCredentials = errors.New("invalid credentials")
 
 type IRepository interface {
 	Search(ctx context.Context, params user.SearchParams) ([]user.User, error)
@@ -37,18 +41,21 @@ func NewService(
 
 func (s *Service) Login(ctx context.Context, request LoginRequest) (string, error) {
 	user, err := s.userRepo.GetByUsername(ctx, request.Username)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrInvalidCredentials
+	}
 	if err != nil {
 		fmt.Println(fmt.Errorf("error retrieving user for %s: %w", request.Username, err))
 		return "", err
 	}
 
 	if !user.Active {
-		return "", errors.New("error retrieving user")
+		return "", ErrInvalidCredentials
 	}
 
 	same, err := s.hasher.Compare(request.Password, user.PasswordHash)
 	if err != nil {
-		return "", err
+		return "", ErrInvalidCredentials
 	}
 
 	if same {
@@ -60,7 +67,7 @@ func (s *Service) Login(ctx context.Context, request LoginRequest) (string, erro
 
 		return token, nil
 	} else {
-		return "", nil
+		return "", ErrInvalidCredentials
 	}
 }
 

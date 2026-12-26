@@ -10,6 +10,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -40,14 +42,16 @@ func main() {
 	userService := user.NewService(userRepo, hasher)
 	userHandler := user.NewHandler(userService)
 
-	tokenService := httpx.NewTokenService()
+	tokenService, err := httpx.NewTokenService(os.Getenv("JWT_SECRET"))
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	authService := auth.NewService(userRepo, *tokenService, hasher)
 	authHandler := auth.NewHandler(*authService)
 
 	r := chi.NewRouter()
 	r.Post("/api/auth/login", authHandler.Login)
-	r.Post("/api/users", userHandler.Add)
 	r.Route("/api", func(r chi.Router) {
 		r.Use(httpx.Middleware(tokenService))
 		r.Mount("/persons", personHandler.Routes())
@@ -55,12 +59,32 @@ func main() {
 	})
 
 	server := &http.Server{
-		Addr:    ":8080",
-		Handler: r,
+		Addr:         ":8080",
+		Handler:      r,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 
-	log.Println("API listening on port :8080")
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
+	serverErrors := make(chan error, 1)
+	go func() {
+		log.Println("API listening on port :8080")
+		serverErrors <- server.ListenAndServe()
+	}()
+
+	shutdown := make(chan os.Signal, 1)
+	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
+
+	select {
+	case err := <-serverErrors:
+		if err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	case <-shutdown:
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(ctx); err != nil {
+			log.Printf("shutdown API server: %v", err)
+		}
 	}
 }

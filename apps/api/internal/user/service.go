@@ -2,7 +2,9 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 )
 
 type IRepository interface {
@@ -31,7 +33,7 @@ func (s *Service) Search(ctx context.Context, params SearchParams) ([]User, erro
 func (s *Service) Add(ctx context.Context, data CreateUser) (int64, error) {
 	passwordHash, err := s.hasher.Hash(data.Password)
 	if err != nil {
-		fmt.Println("password hashing error")
+		return 0, fmt.Errorf("hash password: %w", err)
 	}
 	data.Password = passwordHash
 	return s.repo.Add(ctx, data)
@@ -42,8 +44,28 @@ func (s *Service) Delete(ctx context.Context, ID int64) error {
 }
 
 func (s *Service) ValidateCreateInput(data CreateUser) error {
-	return nil
+	var messages []string
+	if strings.TrimSpace(data.Username) == "" {
+		messages = append(messages, "Username cannot be empty")
+	} else if len(data.Username) > 60 {
+		messages = append(messages, "Username cannot be longer than 60 characters")
+	}
+	if len(data.Password) < 8 {
+		messages = append(messages, "Password must be at least 8 characters")
+	} else if len(data.Password) > 30 {
+		messages = append(messages, "Password cannot be longer than 30 characters")
+	}
+	if len(messages) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(messages, "; "))
 }
 func (s *Service) ValidateSearchParams(data SearchParams) error {
+	if data.Page < 0 {
+		return errors.New("Page cannot be negative")
+	}
+	if data.PageSize < 0 {
+		return errors.New("PageSize cannot be negative")
+	}
 	return nil
 }

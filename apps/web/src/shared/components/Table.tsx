@@ -1,4 +1,4 @@
 
-export function Table<T>() {
+export function Table<_T>() {
     
 }

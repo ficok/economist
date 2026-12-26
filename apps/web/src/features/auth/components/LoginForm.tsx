@@ -1,6 +1,5 @@
 import { Form } from "@/shared/components/form";
 import { loginRequestSchema, type LoginRequest } from "@/features/auth/types";
-import { authApi } from "@/features/auth/api";
 import { TextInput } from "@mantine/core";
 
 type LoginFormProps = {

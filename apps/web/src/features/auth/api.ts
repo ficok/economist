@@ -1,5 +1,4 @@
 import { client } from "@/shared/http/client";
-import { useAuthStore } from "@/shared/http/authStore";
 
 import type {
     LoginRequest,

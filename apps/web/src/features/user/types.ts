@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 export const userSchema = z.object({
-    id: z.number().lt(0),
+    id: z.number().int().positive(),
     username: z.string().trim(),
     active: z.boolean(),
     email: z.string().trim().nullable(),
     phone: z.string().trim().nullable(),
-    created_at: z.date()
+    created_at: z.string()
 });
 
 export const createUserSchema = z.object({

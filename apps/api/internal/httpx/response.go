@@ -18,7 +18,7 @@ func WriteStatus(w http.ResponseWriter, status int) {
 
 func AppendToken(w http.ResponseWriter, token string) {
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": token})
+	WriteJSON(w, http.StatusOK, map[string]any{"access_token": token})
 }
 
 type ctxKey struct{}
@@ -34,13 +34,8 @@ func Middleware(t *TokenService) func(http.Handler) http.Handler {
 			}
 
 			valid, err := t.ValidateAccessToken(r.Context(), token)
-			if err != nil {
-				http.Error(w, "token parse", http.StatusInternalServerError)
-				return
-			}
-
-			if !valid {
-				http.Error(w, "unauthorized: invalid token", http.StatusUnauthorized)
+			if err != nil || !valid {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 

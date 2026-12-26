@@ -3,6 +3,7 @@ package person
 import (
 	"context"
 	"errors"
+	"strings"
 )
 
 type IRepository interface {
@@ -32,22 +33,30 @@ func (s *Service) Delete(ctx context.Context, ID int64) error {
 }
 
 func (s *Service) ValidateCreateInput(data Person) error {
-	var err error
+	var messages []string
 	if data.Name == "" {
-		err = errors.New("Name cannot be empty")
+		messages = append(messages, "Name cannot be empty")
 	} else if len(data.Name) > 30 {
-		err = errors.New("Name cannot be longer than 30 characters")
+		messages = append(messages, "Name cannot be longer than 30 characters")
 	}
 
 	if data.Surname == "" {
-		err = errors.New("Surname cannot be empty\n" + err.Error())
-	}
-	if len(data.Surname) > 30 {
-		err = errors.New("Surname cannot be longer than 30 characters\n" + err.Error())
+		messages = append(messages, "Surname cannot be empty")
+	} else if len(data.Surname) > 30 {
+		messages = append(messages, "Surname cannot be longer than 30 characters")
 	}
 
-	return err
+	if len(messages) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(messages, "; "))
 }
 func (s *Service) ValidateSearchParams(data SearchParams) error {
+	if data.Page < 0 {
+		return errors.New("Page cannot be negative")
+	}
+	if data.PageSize < 0 {
+		return errors.New("PageSize cannot be negative")
+	}
 	return nil
 }

@@ -71,8 +71,10 @@ func (h *Argon2Hasher) Decode(hashed string) (*PasswordModel, error) {
 	var version int
 
 	if len(parts) != 6 {
-		fmt.Println(fmt.Errorf("malformed hash, doesn't have 6 parts"))
 		return nil, errors.New("malformed hash, doesn't have 6 parts")
+	}
+	if parts[1] != "argon2id" {
+		return nil, errors.New("unsupported password hash algorithm")
 	}
 
 	parsed, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &time, &threads)
@@ -89,8 +91,13 @@ func (h *Argon2Hasher) Decode(hashed string) (*PasswordModel, error) {
 	}
 
 	if parsed != 1 {
-		fmt.Println("not everything was parsed")
-		return nil, err
+		return nil, errors.New("malformed argon2 version")
+	}
+	if version != argon2.Version {
+		return nil, errors.New("unsupported argon2 version")
+	}
+	if memory < 1024 || memory > 1024*1024 || time < 1 || time > 10 || threads < 1 || threads > 16 {
+		return nil, errors.New("invalid argon2 parameters")
 	}
 
 	salt, err := base64.RawStdEncoding.Strict().DecodeString(parts[4])

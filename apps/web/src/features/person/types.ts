@@ -26,12 +26,12 @@ export const searchPersonsParamsSchema = z.object({
 });
 
 export const personSchema = z.object({
-    id: z.number().lt(0),
+    id: z.number().int().positive(),
     name: z.string().trim(),
     surname: z.string().trim(),
     email: z.string().trim().nullable(),
     phone: z.string().trim().nullable(),
-    createdAt: z.date(),
+    created_at: z.string(),
 })
 
 export type Person = z.infer<typeof personSchema>
