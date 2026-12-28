@@ -3,6 +3,7 @@ package httpx_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -11,11 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"api/internal/auth"
 	"api/internal/httpx"
 	"api/internal/transaction"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -41,23 +42,14 @@ func TestCreateFailureCorrelatesLogsAcrossAPILayers(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	tokens, err := httpx.NewTokenService(strings.Repeat("test", 8))
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := tokens.IssueAccessToken(t.Context(), httpx.SessionIdentity{UserID: 4})
-	if err != nil {
-		t.Fatal(err)
-	}
-	identity, err := tokens.ValidateAccessToken(t.Context(), token)
-	if err != nil || identity.SessionID == "" {
-		t.Fatalf("invalid session correlation: %+v, %v", identity, err)
-	}
+	identity := httpx.SessionIdentity{UserID: 4, SessionID: strings.Repeat("a", 32)}
+	credential := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	authHandler := auth.NewHandler(auth.NewService(nil, loggingSessions{identity}, nil))
 
 	router := chi.NewRouter()
 	router.Use(httpx.AccessLog)
 	router.Group(func(r chi.Router) {
-		r.Use(httpx.Middleware(tokens))
+		r.Use(authHandler.RequireSession)
 		r.Mount("/api/transactions", transaction.NewHandler(
 			transaction.NewService(transaction.NewRepository(pool)),
 		).Routes())
@@ -68,7 +60,8 @@ func TestCreateFailureCorrelatesLogsAcrossAPILayers(t *testing.T) {
 	const clientID = "a93b80c7f0854acda5586952b9c74b2c"
 	req := httptest.NewRequest(http.MethodPost, path+"?private=hidden-query", strings.NewReader(
 		`{"type_id":1,"currency_id":941,"value":"123.4321","date":"2026-12-26"}`))
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.AddCookie(&http.Cookie{Name: "__Host-economist_session", Value: credential})
+	req.Header.Set("X-Session-ID", identity.SessionID)
 	req.Header.Set("X-Request-ID", requestID)
 	req.Header.Set("X-Client-ID", clientID)
 
@@ -78,7 +71,7 @@ func TestCreateFailureCorrelatesLogsAcrossAPILayers(t *testing.T) {
 		t.Fatalf("response status %d, request ID %q", res.Code, res.Header().Get("X-Request-ID"))
 	}
 
-	for _, sensitive := range []string{token, "private database diagnostic", "123.4321", "hidden-query"} {
+	for _, sensitive := range []string{credential, "private database diagnostic", "123.4321", "hidden-query"} {
 		if strings.Contains(output.String(), sensitive) {
 			t.Fatal("log output contains sensitive input")
 		}
@@ -88,6 +81,7 @@ func TestCreateFailureCorrelatesLogsAcrossAPILayers(t *testing.T) {
 	expected := []struct {
 		component, operation, level, code string
 	}{
+		{"auth.service", "authenticate", "INFO", ""},
 		{"auth.middleware", "authenticate", "INFO", ""},
 		{"transaction.service", "validate_create", "INFO", ""},
 		{"transaction.repository", "create", "ERROR", "08006"},
@@ -115,20 +109,18 @@ func TestCreateFailureCorrelatesLogsAcrossAPILayers(t *testing.T) {
 	}
 }
 
-func TestLegacyTokensRemainValidWithoutSessionCorrelation(t *testing.T) {
-	secret := strings.Repeat("test", 8)
-	tokens, err := httpx.NewTokenService(secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Subject: "4", Issuer: "economist-api", ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
-	}).SignedString([]byte(secret))
-	if err != nil {
-		t.Fatal(err)
-	}
-	identity, err := tokens.ValidateAccessToken(t.Context(), oldToken)
-	if err != nil || identity.UserID != 4 || identity.SessionID != "" {
-		t.Fatalf("legacy token identity = %+v, error = %v", identity, err)
-	}
+type loggingSessions struct {
+	identity httpx.SessionIdentity
+}
+
+func (r loggingSessions) Find(context.Context, []byte, string) (httpx.SessionIdentity, error) {
+	return r.identity, nil
+}
+
+func (r loggingSessions) Create(context.Context, httpx.SessionIdentity, []byte, []byte) (time.Time, error) {
+	panic("unexpected create")
+}
+
+func (r loggingSessions) Revoke(context.Context, string) error {
+	panic("unexpected revoke")
 }

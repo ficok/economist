@@ -69,23 +69,30 @@ func run() int {
 	userService := user.NewService(userRepo, hasher)
 	userHandler := user.NewHandler(userService)
 
-	tokenService, err := httpx.NewTokenService(os.Getenv("JWT_SECRET"))
+	origin := os.Getenv("APP_ORIGIN")
+	if origin == "" {
+		origin = "http://localhost:5173"
+	}
+	requireOrigin, err := httpx.RequireOrigin(origin)
 	if err != nil {
-		logging.Event(root, slog.LevelError, "server", "startup", "failed", slog.String("error_code", "invalid_jwt_secret"))
+		logging.Event(root, slog.LevelError, "server", "startup", "failed", slog.String("error_code", "invalid_app_origin"))
 		return 1
 	}
 
-	authService := auth.NewService(userRepo, *tokenService, hasher)
-	authHandler := auth.NewHandler(*authService)
+	authService := auth.NewService(userRepo, auth.NewSessionRepository(pool), hasher)
+	authHandler := auth.NewHandler(authService)
 
 	r := chi.NewRouter()
 	r.Use(httpx.AccessLog)
-	r.Post("/api/auth/login", authHandler.Login)
 	r.Route("/api", func(r chi.Router) {
-		r.Use(httpx.Middleware(tokenService))
-		r.Mount("/persons", personHandler.Routes())
-		r.Mount("/transactions", transactionHandler.Routes())
-		r.Mount("/users", userHandler.Routes())
+		r.Use(requireOrigin)
+		r.Mount("/auth", authHandler.Routes())
+		r.Group(func(r chi.Router) {
+			r.Use(authHandler.RequireSession)
+			r.Mount("/persons", personHandler.Routes())
+			r.Mount("/transactions", transactionHandler.Routes())
+			r.Mount("/users", userHandler.Routes())
+		})
 	})
 
 	server := &http.Server{

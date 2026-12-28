@@ -1,28 +1,37 @@
 import { LoginForm } from "@/features/auth/components/LoginForm";
-import { Center, Button } from "@mantine/core";
+import { Alert, Center, Button } from "@mantine/core";
 import { Card } from "@/shared/components/card";
 import { modals } from "@mantine/modals";
 import { CreateUserForm } from "@/features/user/components/CreateUserForm";
-import { useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
+import { useAuthStore } from "@/shared/http/authStore";
+import axios from "axios";
 import { useLogin } from "@/features/auth/hooks";
 import type { LoginRequest } from "@/features/auth/types";
 
 export function LoginPage() {
-    const navigate = useNavigate();
+    const session = useAuthStore((s) => s.session);
     const location = useLocation();
     const loginMutation = useLogin();
-    const from = location.state?.from?.pathname ?? "/person";
-    
+    const from = location.state?.from ?? "/person";
+    if (session) return <Navigate to={from} replace />;
+
     function onSubmit(credentials: LoginRequest) {
-        loginMutation.mutate(credentials, {
-            onSuccess: () => navigate(from, { replace: true }),
-        });
+        if (!loginMutation.isPending) loginMutation.mutate(credentials);
     }
+
+    const invalidCredentials = axios.isAxiosError(loginMutation.error) &&
+        loginMutation.error.response?.status === 401;
     
     return (
         <Center component="main" mih="100vh" p="md">
             <Card border>
                 <LoginForm onSubmit={onSubmit}/>
+                {loginMutation.isError && (
+                    <Alert color="red" role="alert">
+                        {invalidCredentials ? "Incorrect username or password." : "Could not sign in. Try again."}
+                    </Alert>
+                )}
                 <Button
                     type="button"
                     variant="subtle"

@@ -1,5 +1,6 @@
-import type { PropsWithChildren } from "react";
+import { useEffect, type PropsWithChildren } from "react";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useAuthStore } from "@/shared/http/authStore";
 import { failedRequestFields } from "@/shared/http/client";
 import { logEvent } from "@/shared/logging";
 
@@ -34,6 +35,12 @@ const queryClient = new QueryClient({
 });
 
 export function AppProviders({ children }: PropsWithChildren) {
+    useEffect(() => useAuthStore.subscribe((state, previous) => {
+        if (previous.session && state.session?.sessionId !== previous.session.sessionId) {
+            queryClient.clear();
+        }
+    }), []);
+
     return (
         <QueryClientProvider client={queryClient}>
             {children}

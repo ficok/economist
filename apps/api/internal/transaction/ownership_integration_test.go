@@ -45,19 +45,32 @@ func TestTransactionOwnership(t *testing.T) {
 	})
 
 	hash := auth.NewArgon2Hasher()
-	tokens, err := httpx.NewTokenService(strings.Repeat("test", 8))
+	users := user.NewRepository(pool)
+	authHandler := auth.NewHandler(auth.NewService(users, auth.NewSessionRepository(pool), hash))
+	originGuard, err := httpx.RequireOrigin("https://economist.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	users := user.NewRepository(pool)
-	login := auth.NewService(users, *tokens, hash)
+	router := chi.NewRouter()
+	router.Use(originGuard)
+	router.Mount("/auth", authHandler.Routes())
+	router.Group(func(r chi.Router) {
+		r.Use(authHandler.RequireSession)
+		r.Mount("/transactions", transaction.NewHandler(transaction.NewService(transaction.NewRepository(pool))).Routes())
+	})
+
+	type session struct {
+		cookie *http.Cookie
+		id     string
+	}
+
 	const password = "ownership-test-password"
 	passwordHash, err := hash.Hash(password)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	createAccount := func(name string, linkedPerson *int64) (string, int64) {
+	createAccount := func(name string, linkedPerson *int64) (session, int64) {
 		t.Helper()
 		username := fmt.Sprintf("transaction-%s-%d", name, time.Now().UnixNano())
 		id, err := users.Add(ctx, user.CreateUser{
@@ -75,36 +88,35 @@ func TestTransactionOwnership(t *testing.T) {
 				t.Error(err)
 			}
 		})
-		token, err := login.Login(ctx, auth.LoginRequest{Username: username, Password: password})
+		body, err := json.Marshal(auth.LoginRequest{Username: username, Password: password})
 		if err != nil {
 			t.Fatal(err)
 		}
-		session, err := tokens.ValidateAccessToken(ctx, token)
-		if err != nil || session.UserID != id {
-			t.Fatalf("unexpected session identity: %+v, %v", session, err)
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(string(body)))
+		req.Header.Set("Origin", "https://economist.example")
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		if res.Code != http.StatusOK || len(res.Result().Cookies()) != 1 {
+			t.Fatalf("login status %d, want 200 and a session cookie", res.Code)
 		}
-		if linkedPerson == nil {
-			if session.PersonID != nil {
-				t.Fatal("unlinked account has a person claim")
-			}
-		} else if session.PersonID == nil || *session.PersonID != *linkedPerson {
-			t.Fatal("linked account does not have the expected person claim")
+		var identity httpx.SessionIdentity
+		if err := json.Unmarshal(res.Body.Bytes(), &identity); err != nil || identity.UserID != id || identity.SessionID == "" {
+			t.Fatalf("unexpected session identity: %+v, %v", identity, err)
 		}
-		return token, id
+		return session{cookie: res.Result().Cookies()[0], id: identity.SessionID}, id
 	}
 
 	owner, ownerID := createAccount("owner", &personID)
 	other, _ := createAccount("other", &personID)
 	unlinked, _ := createAccount("unlinked", nil)
 
-	router := chi.NewRouter()
-	router.Use(httpx.Middleware(tokens))
-	router.Mount("/transactions", transaction.NewHandler(transaction.NewService(transaction.NewRepository(pool))).Routes())
-	request := func(method, path, body, token string, status int) []byte {
+	request := func(method, path, body string, authSession session, status int) []byte {
 		t.Helper()
 		req := httptest.NewRequest(method, "/transactions"+path, strings.NewReader(body))
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Origin", "https://economist.example")
+		if authSession.cookie != nil {
+			req.AddCookie(authSession.cookie)
+			req.Header.Set("X-Session-ID", authSession.id)
 		}
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, req)
@@ -114,7 +126,7 @@ func TestTransactionOwnership(t *testing.T) {
 		return response.Body.Bytes()
 	}
 
-	create := func(token string) int64 {
+	create := func(token session) int64 {
 		t.Helper()
 		body := request(http.MethodPost, "", `{"type_id":1,"currency_id":941,"value":"12.3401","date":"2026-12-26"}`, token, http.StatusCreated)
 		var id int64
@@ -123,7 +135,7 @@ func TestTransactionOwnership(t *testing.T) {
 		}
 		return id
 	}
-	assertOwned := func(token string, id int64) {
+	assertOwned := func(token session, id int64) {
 		t.Helper()
 		body := request(http.MethodPost, "/search", "{}", token, http.StatusOK)
 		var rows []transaction.Transaction
@@ -135,8 +147,9 @@ func TestTransactionOwnership(t *testing.T) {
 		}
 	}
 
-	request(http.MethodPost, "/search", "{}", "", http.StatusUnauthorized)
+	request(http.MethodPost, "/search", "{}", session{}, http.StatusUnauthorized)
 	id := create(owner)
+	request(http.MethodPost, "/search", "{}", session{cookie: other.cookie, id: owner.id}, http.StatusConflict)
 	assertOwned(other, create(other))
 	assertOwned(unlinked, create(unlinked))
 	path := fmt.Sprintf("/%d", id)

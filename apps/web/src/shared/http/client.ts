@@ -5,6 +5,7 @@ import { clientId, isCorrelationId, logEvent, newCorrelationId } from "@/shared/
 declare module "axios" {
     interface AxiosRequestConfig {
         logOperation?: string;
+        skipSessionBinding?: boolean;
     }
 }
 
@@ -12,7 +13,6 @@ export const client = axios.create({
     baseURL: "/api",
     timeout: 10_000,
     headers: { "Content-Type": "application/json"},
-    //withCredentials: true,
 });
 
 interface RequestLog {
@@ -44,14 +44,14 @@ export function failedRequestFields(error: unknown) {
 client.interceptors.request.use(
     (config) => {
         const { session } = useAuthStore.getState();
-        if (session && !config.headers.has("Authorization")) {
-            config.headers.set("Authorization", `Bearer ${session.accessToken}`);
+        if (!config.skipSessionBinding && session && !config.headers.has("X-Session-ID")) {
+            config.headers.set("X-Session-ID", session.sessionId);
         }
 
         const requestId = newCorrelationId();
         config.headers.set("X-Request-ID", requestId);
         config.headers.set("X-Client-ID", clientId);
-        const activeSession = session && config.headers.get("Authorization") === `Bearer ${session.accessToken}`
+        const activeSession = session && config.headers.get("X-Session-ID") === session.sessionId
             ? session
             : undefined;
         requests.set(config, {
@@ -63,7 +63,7 @@ client.interceptors.request.use(
         return config;
     },
     undefined,
-    // Bind the token before the active account can change.
+    // Capture the UI session before the active account can change.
     { synchronous: true },
 );
 
@@ -98,10 +98,12 @@ client.interceptors.response.use(
             },
         );
 
-        if (status === 401) {
-            const { session, clearSession } = useAuthStore.getState();
-            if (session && error.config?.headers.get("Authorization") === `Bearer ${session.accessToken}`) {
-                clearSession();
+        const auth = useAuthStore.getState();
+        if (auth.session && auth.session.sessionId === fields.session_id) {
+            if (status === 401) {
+                auth.setSession(null);
+            } else if (status === 409 && error.response?.data?.code === "session_changed") {
+                auth.restoreSession();
             }
         }
         return Promise.reject(error);
