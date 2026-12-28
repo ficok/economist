@@ -62,7 +62,7 @@ func run() int {
 	personHandler := person.NewHandler(personService)
 
 	transactionRepo := transaction.NewRepository(pool)
-	transactionService := transaction.NewService(transactionRepo)
+	transactionService := transaction.NewService(transactionRepo, transaction.NewFrankfurter())
 	transactionHandler := transaction.NewHandler(transactionService)
 
 	userRepo := user.NewRepository(pool)

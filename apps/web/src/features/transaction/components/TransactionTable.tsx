@@ -3,7 +3,7 @@ import { modals } from "@mantine/modals";
 import { IconTrash } from "@tabler/icons-react";
 import { DataTable } from "mantine-datatable";
 import { useDeleteTransaction, useTransactions } from "../hooks";
-import { currencyLabels, transactionTypeLabels, type SearchTransactionsParams, type Transaction } from "../types";
+import { currencyLabels, displayTransactionDate, transactionTypeLabels, type SearchTransactionsParams, type Transaction } from "../types";
 
 export function TransactionTable({ params }: { params: SearchTransactionsParams }) {
     const transactions = useTransactions(params);
@@ -14,7 +14,7 @@ export function TransactionTable({ params }: { params: SearchTransactionsParams 
             title: "Delete transaction",
             children: (
                 <Text size="sm">
-                    Delete {currencyLabels[transaction.currency_id]} {transaction.value} from {transaction.date}?
+                    Delete {currencyLabels[transaction.currency_id]} {transaction.value} from {displayTransactionDate(transaction.date)}?
                 </Text>
             ),
             labels: { confirm: "Delete", cancel: "Cancel" },
@@ -32,7 +32,11 @@ export function TransactionTable({ params }: { params: SearchTransactionsParams 
                 fetching={transactions.isFetching}
                 noRecordsText={transactions.isError ? "Transactions unavailable" : "No transactions found"}
                 columns={[
-                    { accessor: "date", title: "Date" },
+                    {
+                        accessor: "date",
+                        title: "Date",
+                        render: (transaction) => displayTransactionDate(transaction.date),
+                    },
                     {
                         accessor: "type_id",
                         title: "Type",

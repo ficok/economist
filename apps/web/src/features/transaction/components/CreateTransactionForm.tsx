@@ -5,6 +5,7 @@ import {
     createTransactionSchema,
     currencyOptions,
     selectId,
+    transactionDateToISO,
     transactionTypeOptions,
     type CreateTransaction,
 } from "../types";
@@ -13,8 +14,9 @@ export function CreateTransactionForm({ onDone }: { onDone: () => void }) {
     const create = useCreateTransaction();
 
     function onSubmit(values: CreateTransaction) {
-        if (!create.isPending) {
-            create.mutate(values, { onSuccess: onDone });
+        const date = transactionDateToISO(values.date);
+        if (date && !create.isPending) {
+            create.mutate({ ...values, date }, { onSuccess: onDone });
         }
     }
 
@@ -50,7 +52,7 @@ export function CreateTransactionForm({ onDone }: { onDone: () => void }) {
                     />
                     <TextInput
                         label="Transaction date"
-                        type="date"
+                        placeholder="dd/mm/yyyy"
                         withAsterisk
                         error={errors.date?.message}
                         {...register("date")}

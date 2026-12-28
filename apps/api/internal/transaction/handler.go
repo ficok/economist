@@ -13,6 +13,7 @@ import (
 )
 
 type IService interface {
+	Balance(ctx context.Context, userID int64, asOf string) (Balance, error)
 	Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error)
 	Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error)
 	Delete(ctx context.Context, userID, id int64) error
@@ -30,10 +31,28 @@ func NewHandler(service IService) *Handler {
 
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
+	r.Get("/balance", h.Balance)
 	r.Post("/search", h.Search)
 	r.Post("/", h.Add)
 	r.Delete("/{id}", h.Delete)
 	return r
+}
+
+func (h *Handler) Balance(w http.ResponseWriter, r *http.Request) {
+	session, ok := httpx.SessionFromContext(r.Context())
+	if !ok {
+		httpx.WriteStatus(w, http.StatusUnauthorized)
+		return
+	}
+	response, err := h.service.Balance(r.Context(), session.UserID, r.URL.Query().Get("as_of"))
+	switch {
+	case errors.Is(err, errInvalidBalanceDate):
+		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
+	case err != nil:
+		httpx.WriteJSON(w, http.StatusInternalServerError, "could not load transaction balance")
+	default:
+		httpx.WriteJSON(w, http.StatusOK, response)
+	}
 }
 
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {

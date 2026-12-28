@@ -30,8 +30,33 @@ export function selectId(value: string): number | undefined {
     return value === "" ? undefined : Number(value);
 }
 
-const dateSchema = z.iso.date({ error: "Enter a valid date" })
-    .refine((value) => !value.startsWith("0000-"), "Enter a valid date");
+export function displayTransactionDate(iso: string): string {
+    const [year, month, day] = iso.split("-");
+    return `${day}/${month}/${year}`;
+}
+
+const isoDateSchema = z.iso.date().refine((value) => !value.startsWith("0000-"));
+
+export function transactionDateToISO(display: string): string | undefined {
+    const parts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(display);
+    if (!parts) return undefined;
+
+    const [, day, month, year] = parts;
+    const iso = `${year}-${month}-${day}`;
+    return isoDateSchema.safeParse(iso).success ? iso : undefined;
+}
+
+export function localTransactionDate(now = new Date()): string {
+    const year = String(now.getFullYear()).padStart(4, "0");
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+const dateSchema = z.string().refine(
+    (value) => transactionDateToISO(value) !== undefined,
+    "Enter a valid date in dd/mm/yyyy format",
+);
 
 export const createTransactionSchema = z.object({
     type_id: transactionTypeSchema,
@@ -48,7 +73,11 @@ export const searchTransactionsSchema = z.object({
     date_from: z.union([dateSchema, z.literal("")]).optional(),
     date_to: z.union([dateSchema, z.literal("")]).optional(),
 }).refine(
-    ({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to,
+    ({ date_from, date_to }) => {
+        const from = transactionDateToISO(date_from ?? "");
+        const to = transactionDateToISO(date_to ?? "");
+        return !from || !to || from <= to;
+    },
     { path: ["date_to"], error: "End date must be on or after the start date" },
 );
 
@@ -58,4 +87,10 @@ export type SearchTransactionsParams = z.infer<typeof searchTransactionsSchema>;
 export type Transaction = CreateTransaction & {
     id: number;
     created_at: string;
+};
+
+export type TransactionBalance = {
+    currencies: { rsd: string; eur: string; usd: string };
+    total_rsd: string | null;
+    rates?: { currency: "EUR" | "USD"; date: string }[];
 };

@@ -104,3 +104,21 @@ func deleteDatabaseFailure(err error) (slog.Level, string) {
 	}
 	return database.Failure(err)
 }
+
+func (r *Repository) Balances(ctx context.Context, userID int64, asOf string) (_ CurrencyBalances, err error) {
+	defer logging.Track(ctx, "transaction.repository", "balance", database.Failure)(&err)
+
+	const query = `
+		select coalesce(sum(amount) filter (where currency_id = $4), 0)::text,
+		       coalesce(sum(amount) filter (where currency_id = $5), 0)::text,
+		       coalesce(sum(amount) filter (where currency_id = $6), 0)::text
+		from (
+			select currency_id, case when type_id = $3 then value else -value end as amount
+			from transactions
+			where user_id = $1 and not deleted and date <= $2::text::date
+		) as signed_transactions`
+	var balances CurrencyBalances
+	err = r.pool.QueryRow(ctx, query, userID, asOf, Income, RSD, EUR, USD).
+		Scan(&balances.RSD, &balances.EUR, &balances.USD)
+	return balances, err
+}

@@ -37,3 +37,20 @@ type SearchParams struct {
 	DateFrom   *string     `json:"date_from"`
 	DateTo     *string     `json:"date_to"`
 }
+
+type CurrencyBalances struct {
+	RSD string `json:"rsd"`
+	EUR string `json:"eur"`
+	USD string `json:"usd"`
+}
+
+type AppliedRate struct {
+	Currency string `json:"currency"`
+	Date     string `json:"date"`
+}
+
+type Balance struct {
+	Currencies CurrencyBalances `json:"currencies"`
+	TotalRSD   *string          `json:"total_rsd"`
+	Rates      []AppliedRate    `json:"rates,omitempty"`
+}

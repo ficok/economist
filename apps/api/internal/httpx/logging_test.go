@@ -51,7 +51,7 @@ func TestCreateFailureCorrelatesLogsAcrossAPILayers(t *testing.T) {
 	router.Group(func(r chi.Router) {
 		r.Use(authHandler.RequireSession)
 		r.Mount("/api/transactions", transaction.NewHandler(
-			transaction.NewService(transaction.NewRepository(pool)),
+			transaction.NewService(transaction.NewRepository(pool), transaction.NewFrankfurter()),
 		).Routes())
 	})
 

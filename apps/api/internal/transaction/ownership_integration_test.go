@@ -7,6 +7,7 @@ import (
 	"api/internal/user"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -51,12 +52,13 @@ func TestTransactionOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rates := &fixedRates{}
 	router := chi.NewRouter()
 	router.Use(originGuard)
 	router.Mount("/auth", authHandler.Routes())
 	router.Group(func(r chi.Router) {
 		r.Use(authHandler.RequireSession)
-		r.Mount("/transactions", transaction.NewHandler(transaction.NewService(transaction.NewRepository(pool))).Routes())
+		r.Mount("/transactions", transaction.NewHandler(transaction.NewService(transaction.NewRepository(pool), rates)).Routes())
 	})
 
 	type session struct {
@@ -161,4 +163,64 @@ func TestTransactionOwnership(t *testing.T) {
 	if body := request(http.MethodPost, "/search", "{}", owner, http.StatusOK); string(body) != "[]\n" {
 		t.Fatalf("expected an empty ledger after deletion, got %s", body)
 	}
+
+	const balancePath = "/balance?as_of=2026-12-28"
+	request(http.MethodGet, balancePath, "", session{}, http.StatusUnauthorized)
+	request(http.MethodGet, "/balance?as_of=2026-02-30", "", owner, http.StatusBadRequest)
+	checkBalance := func(token session) transaction.Balance {
+		t.Helper()
+		body := request(http.MethodGet, balancePath, "", token, http.StatusOK)
+		var balance transaction.Balance
+		if err := json.Unmarshal(body, &balance); err != nil {
+			t.Fatal(err)
+		}
+		return balance
+	}
+
+	empty := checkBalance(owner)
+	if empty.Currencies != (transaction.CurrencyBalances{RSD: "0", EUR: "0", USD: "0"}) ||
+		empty.TotalRSD == nil || *empty.TotalRSD != "0.00" || rates.calls != 0 {
+		t.Fatalf("expected empty balances without an exchange-rate request, got %+v", empty)
+	}
+
+	for _, body := range []string{
+		`{"type_id":1,"currency_id":941,"value":"999999999999999.9999","date":"2026-11-30"}`,
+		`{"type_id":1,"currency_id":941,"value":"0.1001","date":"2026-12-01"}`,
+		`{"type_id":2,"currency_id":941,"value":"0.2001","date":"2026-12-02"}`,
+		`{"type_id":1,"currency_id":978,"value":"10.1234","date":"2026-12-02"}`,
+		`{"type_id":2,"currency_id":978,"value":"2.0001","date":"2026-12-02"}`,
+		`{"type_id":2,"currency_id":840,"value":"3.0001","date":"2026-12-28"}`,
+		`{"type_id":1,"currency_id":941,"value":"100","date":"2026-12-29"}`,
+	} {
+		request(http.MethodPost, "", body, owner, http.StatusCreated)
+	}
+
+	balance := checkBalance(owner)
+	expectedCurrencies := transaction.CurrencyBalances{RSD: "999999999999999.8999", EUR: "8.1233", USD: "-3.0001"}
+	if balance.Currencies != expectedCurrencies || balance.TotalRSD == nil || *balance.TotalRSD != "1000000000000625.20" ||
+		len(balance.Rates) != 2 || balance.Rates[0].Date != "2026-12-28" || rates.calls != 2 {
+		t.Fatalf("unexpected owner balance: %+v, rates requested: %d", balance, rates.calls)
+	}
+	if otherBalance := checkBalance(other); otherBalance.Currencies.RSD != "12.3401" {
+		t.Fatalf("unexpected balance for another account: %+v", otherBalance)
+	}
+
+	rates.unavailable = true
+	if offline := checkBalance(owner); offline.Currencies != expectedCurrencies || offline.TotalRSD != nil {
+		t.Fatalf("expected original currency balances during provider outage, got %+v", offline)
+	}
+}
+
+type fixedRates struct {
+	calls       int
+	unavailable bool
+}
+
+func (f *fixedRates) RateToRSD(_ context.Context, currency string) (transaction.ExchangeRate, error) {
+	f.calls++
+	if f.unavailable {
+		return transaction.ExchangeRate{}, errors.New("rate provider unavailable")
+	}
+	values := map[string]string{"EUR": "117.6486", "USD": "110.1269"}
+	return transaction.ExchangeRate{Value: values[currency], Date: "2026-12-28"}, nil
 }

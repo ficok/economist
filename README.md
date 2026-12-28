@@ -4,7 +4,7 @@ Economist is a personal finance demo with React, Go, and PostgreSQL.
 
 | Feature | Summary |
 |---|---|
-| Transactions | Record and filter income and expenses in an account-specific ledger. |
+| Transactions | Record income and expenses in an account-specific ledger. Dates display as `dd/mm/yyyy`, and the table opens on the current month through today. View each currency balance and an estimated RSD total using the latest NBS middle rates via Frankfurter. |
 | People and users | Search, create, and delete records through the web app. |
 | Persistent sign-in | Resume a session after refreshing or reopening the browser. Sign-out revokes the session. |
 | Structured logging | Trace requests and sessions across the API using terminal output and daily files. |

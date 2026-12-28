@@ -2,23 +2,31 @@ import { NativeSelect, TextInput } from "@mantine/core";
 import { Form } from "@/shared/components/form";
 import {
     currencyOptions,
+    displayTransactionDate,
     searchTransactionsSchema,
     selectId,
+    transactionDateToISO,
     transactionTypeOptions,
     type SearchTransactionsParams,
 } from "../types";
 
-export function TransactionSearchForm({ onSearch }: {
+export function TransactionSearchForm({ initial, onSearch }: {
+    initial: SearchTransactionsParams;
     onSearch: (params: SearchTransactionsParams) => void;
 }) {
     return (
         <Form
             schema={searchTransactionsSchema}
+            initial={{
+                ...initial,
+                date_from: initial.date_from ? displayTransactionDate(initial.date_from) : "",
+                date_to: initial.date_to ? displayTransactionDate(initial.date_to) : "",
+            }}
             mainButtonText="Search"
             onSearch={(values) => onSearch({
                 ...values,
-                date_from: values.date_from || undefined,
-                date_to: values.date_to || undefined,
+                date_from: transactionDateToISO(values.date_from ?? ""),
+                date_to: transactionDateToISO(values.date_to ?? ""),
             })}
         >
             {({ register, formState: { errors } }) => (
@@ -37,13 +45,13 @@ export function TransactionSearchForm({ onSearch }: {
                     />
                     <TextInput
                         label="From"
-                        type="date"
+                        placeholder="dd/mm/yyyy"
                         error={errors.date_from?.message}
                         {...register("date_from")}
                     />
                     <TextInput
                         label="To"
-                        type="date"
+                        placeholder="dd/mm/yyyy"
                         error={errors.date_to?.message}
                         {...register("date_to")}
                     />

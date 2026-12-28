@@ -5,28 +5,95 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/big"
 	"regexp"
 	"strings"
 	"time"
 )
 
 var (
-	errNotFound = errors.New("transaction not found")
-	valueFormat = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$`)
+	errNotFound           = errors.New("transaction not found")
+	errInvalidBalanceDate = errors.New("balance date must be a valid YYYY-MM-DD date")
+	valueFormat           = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$`)
 )
 
 type IRepository interface {
+	Balances(ctx context.Context, userID int64, asOf string) (CurrencyBalances, error)
 	Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error)
 	Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error)
 	Delete(ctx context.Context, userID, id int64) error
 }
 
-type Service struct {
-	repo IRepository
+type exchangeRates interface {
+	RateToRSD(ctx context.Context, currency string) (ExchangeRate, error)
 }
 
-func NewService(repo IRepository) *Service {
-	return &Service{repo: repo}
+type Service struct {
+	repo  IRepository
+	rates exchangeRates
+}
+
+func NewService(repo IRepository, rates exchangeRates) *Service {
+	return &Service{repo: repo, rates: rates}
+}
+
+func (s *Service) Balance(ctx context.Context, userID int64, asOf string) (_ Balance, resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "balance", balanceFailure)(&resultErr)
+	if !validDate(asOf) {
+		return Balance{}, errInvalidBalanceDate
+	}
+
+	balances, err := s.repo.Balances(ctx, userID, asOf)
+	if err != nil {
+		return Balance{}, err
+	}
+	response := Balance{Currencies: balances}
+
+	total, ok := new(big.Rat).SetString(balances.RSD)
+	if !ok {
+		return Balance{}, errors.New("invalid RSD balance")
+	}
+	for _, foreign := range []struct{ currency, value string }{
+		{"EUR", balances.EUR},
+		{"USD", balances.USD},
+	} {
+		amount, ok := new(big.Rat).SetString(foreign.value)
+		if !ok {
+			return Balance{}, errors.New("invalid foreign currency balance")
+		}
+		if amount.Sign() == 0 {
+			continue
+		}
+
+		rate, err := s.rates.RateToRSD(ctx, foreign.currency)
+		if err != nil {
+			if ctx.Err() != nil {
+				return Balance{}, ctx.Err()
+			}
+			return Balance{Currencies: balances}, nil
+		}
+		value, ok := new(big.Rat).SetString(rate.Value)
+		if !ok || value.Sign() <= 0 {
+			return Balance{Currencies: balances}, nil
+		}
+
+		total.Add(total, amount.Mul(amount, value))
+		response.Rates = append(response.Rates, AppliedRate{Currency: foreign.currency, Date: rate.Date})
+	}
+
+	displayTotal := total.FloatString(2)
+	if displayTotal == "-0.00" {
+		displayTotal = "0.00"
+	}
+	response.TotalRSD = &displayTotal
+	return response, nil
+}
+
+func balanceFailure(err error) (slog.Level, string) {
+	if errors.Is(err, errInvalidBalanceDate) {
+		return logging.InvalidInput(err)
+	}
+	return logging.Failure(err)
 }
 
 func (s *Service) Search(ctx context.Context, userID int64, params SearchParams) (_ []Transaction, resultErr error) {
