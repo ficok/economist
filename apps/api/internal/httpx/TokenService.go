@@ -15,6 +15,16 @@ type TokenService struct {
 	ttl    time.Duration
 }
 
+type SessionIdentity struct {
+	UserID   int64
+	PersonID *int64
+}
+
+type accessTokenClaims struct {
+	jwt.RegisteredClaims
+	PersonID *int64 `json:"person_id,omitempty"`
+}
+
 func NewTokenService(secret string) (*TokenService, error) {
 	secretBytes := []byte(secret)
 	if len(secretBytes) < 32 {
@@ -27,12 +37,16 @@ func NewTokenService(secret string) (*TokenService, error) {
 	}, nil
 }
 
-func (s *TokenService) IssueAccessToken(ctx context.Context, userID int64) (string, error) {
-	claims := jwt.RegisteredClaims{
-		Subject:   strconv.FormatInt(userID, 10),
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-		IssuedAt:  jwt.NewNumericDate(time.Now()),
-		Issuer:    "economist-api",
+func (s *TokenService) IssueAccessToken(ctx context.Context, identity SessionIdentity) (string, error) {
+	now := time.Now()
+	claims := accessTokenClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   strconv.FormatInt(identity.UserID, 10),
+			ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
+			IssuedAt:  jwt.NewNumericDate(now),
+			Issuer:    "economist-api",
+		},
+		PersonID: identity.PersonID,
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -44,20 +58,21 @@ func (s *TokenService) IssueAccessToken(ctx context.Context, userID int64) (stri
 	return accessToken, nil
 }
 
-func (s *TokenService) ValidateAccessToken(ctx context.Context, token string) (bool, error) {
-	var claims jwt.RegisteredClaims
+func (s *TokenService) ValidateAccessToken(ctx context.Context, token string) (SessionIdentity, error) {
+	var claims accessTokenClaims
 	_, err := jwt.ParseWithClaims(token, &claims,
 		func(*jwt.Token) (any, error) { return s.secret, nil },
 		jwt.WithValidMethods([]string{"HS256"}),
 		jwt.WithIssuer("economist-api"),
 		jwt.WithExpirationRequired())
 	if err != nil {
-		return false, fmt.Errorf("validate access token: %w", err)
+		return SessionIdentity{}, fmt.Errorf("validate access token: %w", err)
 	}
 
-	if claims.ExpiresAt.Time.Compare(time.Now()) != 1 {
-		return false, errors.New("token expired")
+	userID, err := strconv.ParseInt(claims.Subject, 10, 32)
+	if err != nil || userID <= 0 {
+		return SessionIdentity{}, errors.New("invalid token subject")
 	}
 
-	return true, nil
+	return SessionIdentity{UserID: userID, PersonID: claims.PersonID}, nil
 }

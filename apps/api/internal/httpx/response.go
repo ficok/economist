@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -21,7 +22,12 @@ func AppendToken(w http.ResponseWriter, token string) {
 	WriteJSON(w, http.StatusOK, map[string]any{"access_token": token})
 }
 
-type ctxKey struct{}
+type sessionContextKey struct{}
+
+func SessionFromContext(ctx context.Context) (SessionIdentity, bool) {
+	session, ok := ctx.Value(sessionContextKey{}).(SessionIdentity)
+	return session, ok
+}
 
 func Middleware(t *TokenService) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -33,13 +39,14 @@ func Middleware(t *TokenService) func(http.Handler) http.Handler {
 				return
 			}
 
-			valid, err := t.ValidateAccessToken(r.Context(), token)
-			if err != nil || !valid {
+			session, err := t.ValidateAccessToken(r.Context(), token)
+			if err != nil {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 
-			next.ServeHTTP(w, r)
+			ctx := context.WithValue(r.Context(), sessionContextKey{}, session)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

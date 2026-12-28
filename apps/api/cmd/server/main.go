@@ -5,6 +5,7 @@ import (
 	"api/internal/database"
 	"api/internal/httpx"
 	"api/internal/person"
+	"api/internal/transaction"
 	"api/internal/user"
 	"context"
 	"log"
@@ -38,6 +39,10 @@ func main() {
 	personService := person.NewService(personRepo)
 	personHandler := person.NewHandler(personService)
 
+	transactionRepo := transaction.NewRepository(pool)
+	transactionService := transaction.NewService(transactionRepo)
+	transactionHandler := transaction.NewHandler(transactionService)
+
 	userRepo := user.NewRepository(pool)
 	userService := user.NewService(userRepo, hasher)
 	userHandler := user.NewHandler(userService)
@@ -55,6 +60,7 @@ func main() {
 	r.Route("/api", func(r chi.Router) {
 		r.Use(httpx.Middleware(tokenService))
 		r.Mount("/persons", personHandler.Routes())
+		r.Mount("/transactions", transactionHandler.Routes())
 		r.Mount("/users", userHandler.Routes())
 	})
 

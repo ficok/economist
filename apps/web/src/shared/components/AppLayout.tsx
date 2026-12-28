@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from "react-router";
 
 const links = [
     { label: "People", to: "/person" },
+    { label: "Transactions", to: "/transaction" },
     { label: "Users", to: "/user" },
 ];
 

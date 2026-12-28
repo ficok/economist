@@ -59,7 +59,10 @@ func (s *Service) Login(ctx context.Context, request LoginRequest) (string, erro
 	}
 
 	if same {
-		token, err := s.tokenService.IssueAccessToken(ctx, user.ID)
+		token, err := s.tokenService.IssueAccessToken(ctx, httpx.SessionIdentity{
+			UserID:   user.ID,
+			PersonID: user.PersonID,
+		})
 		if err != nil {
 			fmt.Println(fmt.Errorf("error issuing access token: %w", err))
 			return "", err
