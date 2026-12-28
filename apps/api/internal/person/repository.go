@@ -1,6 +1,8 @@
 package person
 
 import (
+	"api/internal/database"
+	"api/internal/logging"
 	"context"
 	"fmt"
 
@@ -19,7 +21,8 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 func (r *Repository) Search(
 	ctx context.Context,
 	params SearchParams,
-) ([]Person, error) {
+) (_ []Person, resultErr error) {
+	defer logging.Track(ctx, "person.repository", "search", database.Failure)(&resultErr)
 	query := sq.
 		Select("id", "name", "surname", "email", "phone", "created_at").
 		From("persons").
@@ -106,7 +109,8 @@ func (r *Repository) Search(
 	return persons, nil
 }
 
-func (r *Repository) Add(ctx context.Context, data Person) (int64, error) {
+func (r *Repository) Add(ctx context.Context, data Person) (_ int64, resultErr error) {
+	defer logging.Track(ctx, "person.repository", "create", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Insert("persons").
 		Columns("name", "surname", "email", "phone").
@@ -128,7 +132,8 @@ func (r *Repository) Add(ctx context.Context, data Person) (int64, error) {
 	return id, nil
 }
 
-func (r *Repository) Delete(ctx context.Context, ID int64) error {
+func (r *Repository) Delete(ctx context.Context, ID int64) (resultErr error) {
+	defer logging.Track(ctx, "person.repository", "delete", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Update("persons").
 		Set("deleted", sq.Expr("true")).

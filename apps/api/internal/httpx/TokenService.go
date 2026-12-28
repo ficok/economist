@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"api/internal/logging"
 	"context"
 	"errors"
 	"fmt"
@@ -16,13 +17,15 @@ type TokenService struct {
 }
 
 type SessionIdentity struct {
-	UserID   int64
-	PersonID *int64
+	SessionID string
+	UserID    int64
+	PersonID  *int64
 }
 
 type accessTokenClaims struct {
 	jwt.RegisteredClaims
-	PersonID *int64 `json:"person_id,omitempty"`
+	PersonID  *int64 `json:"person_id,omitempty"`
+	SessionID string `json:"sid,omitempty"`
 }
 
 func NewTokenService(secret string) (*TokenService, error) {
@@ -39,6 +42,9 @@ func NewTokenService(secret string) (*TokenService, error) {
 
 func (s *TokenService) IssueAccessToken(ctx context.Context, identity SessionIdentity) (string, error) {
 	now := time.Now()
+	if identity.SessionID == "" {
+		identity.SessionID = newCorrelationID()
+	}
 	claims := accessTokenClaims{
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   strconv.FormatInt(identity.UserID, 10),
@@ -46,15 +52,17 @@ func (s *TokenService) IssueAccessToken(ctx context.Context, identity SessionIde
 			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:    "economist-api",
 		},
-		PersonID: identity.PersonID,
+		PersonID:  identity.PersonID,
+		SessionID: identity.SessionID,
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	accessToken, err := token.SignedString([]byte(s.secret))
+	accessToken, err := token.SignedString(s.secret)
 	if err != nil {
 		return "", err
 	}
 
+	logging.SetIdentity(ctx, identity.UserID, identity.SessionID)
 	return accessToken, nil
 }
 
@@ -74,5 +82,8 @@ func (s *TokenService) ValidateAccessToken(ctx context.Context, token string) (S
 		return SessionIdentity{}, errors.New("invalid token subject")
 	}
 
-	return SessionIdentity{UserID: userID, PersonID: claims.PersonID}, nil
+	if claims.SessionID != "" && !correlationID.MatchString(claims.SessionID) {
+		return SessionIdentity{}, errors.New("invalid token session ID")
+	}
+	return SessionIdentity{UserID: userID, PersonID: claims.PersonID, SessionID: claims.SessionID}, nil
 }

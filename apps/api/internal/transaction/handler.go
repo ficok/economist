@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 
@@ -17,8 +16,8 @@ type IService interface {
 	Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error)
 	Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error)
 	Delete(ctx context.Context, userID, id int64) error
-	ValidateCreateInput(data CreateTransaction) error
-	ValidateSearchParams(params SearchParams) error
+	ValidateCreateInput(ctx context.Context, data CreateTransaction) error
+	ValidateSearchParams(ctx context.Context, params SearchParams) error
 }
 
 type Handler struct {
@@ -48,13 +47,12 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusBadRequest, "invalid search input")
 		return
 	}
-	if err := h.service.ValidateSearchParams(input); err != nil {
+	if err := h.service.ValidateSearchParams(r.Context(), input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	response, err := h.service.Search(r.Context(), session.UserID, input)
 	if err != nil {
-		log.Print(err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, "could not search transactions")
 		return
 	}
@@ -72,13 +70,12 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusBadRequest, "invalid transaction input")
 		return
 	}
-	if err := h.service.ValidateCreateInput(input); err != nil {
+	if err := h.service.ValidateCreateInput(r.Context(), input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	id, err := h.service.Add(r.Context(), session.UserID, input)
 	if err != nil {
-		log.Print(err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, "could not create transaction")
 		return
 	}
@@ -102,7 +99,6 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Print(err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, "could not delete transaction")
 		return
 	}

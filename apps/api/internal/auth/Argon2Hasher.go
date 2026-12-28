@@ -22,7 +22,6 @@ func (h *Argon2Hasher) Hash(plain string) (string, error) {
 	_, err := rand.Read(salt)
 
 	if err != nil {
-		fmt.Println("salt generation error")
 		return "", err
 	}
 
@@ -79,14 +78,12 @@ func (h *Argon2Hasher) Decode(hashed string) (*PasswordModel, error) {
 
 	parsed, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &time, &threads)
 	if err != nil {
-		fmt.Println("parsing error")
 		return nil, err
 	}
 
 	parsed, err = fmt.Sscanf(parts[2], "v=%d", &version)
 
 	if err != nil {
-		fmt.Println("parsing error")
 		return nil, err
 	}
 
@@ -102,13 +99,11 @@ func (h *Argon2Hasher) Decode(hashed string) (*PasswordModel, error) {
 
 	salt, err := base64.RawStdEncoding.Strict().DecodeString(parts[4])
 	if err != nil {
-		fmt.Println(fmt.Errorf("base64 salt decoding error: %w", err))
 		return nil, err
 	}
 
 	key, err := base64.RawStdEncoding.Strict().DecodeString(parts[5])
 	if err != nil {
-		fmt.Println(fmt.Errorf("base64 key decoding error: %w", err))
 		return nil, err
 	}
 

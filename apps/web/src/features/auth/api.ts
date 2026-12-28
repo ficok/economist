@@ -7,5 +7,5 @@ import type {
 
 export const authApi = {
     login: async (credentials: LoginRequest) =>
-        await client.post<LoginResponse>("/auth/login", credentials).then((r) => r.data),
+        await client.post<LoginResponse>("/auth/login", credentials, { logOperation: "auth.login" }).then((r) => r.data),
 }

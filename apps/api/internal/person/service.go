@@ -1,6 +1,7 @@
 package person
 
 import (
+	"api/internal/logging"
 	"context"
 	"errors"
 	"strings"
@@ -20,19 +21,23 @@ func NewService(repo IRepository) *Service {
 	return &Service{repo: repo}
 }
 
-func (s *Service) Search(ctx context.Context, params SearchParams) ([]Person, error) {
+func (s *Service) Search(ctx context.Context, params SearchParams) (_ []Person, resultErr error) {
+	defer logging.Track(ctx, "person.service", "search", nil)(&resultErr)
 	return s.repo.Search(ctx, params)
 }
 
-func (s *Service) Add(ctx context.Context, data Person) (int64, error) {
+func (s *Service) Add(ctx context.Context, data Person) (_ int64, resultErr error) {
+	defer logging.Track(ctx, "person.service", "create", nil)(&resultErr)
 	return s.repo.Add(ctx, data)
 }
 
-func (s *Service) Delete(ctx context.Context, ID int64) error {
+func (s *Service) Delete(ctx context.Context, ID int64) (resultErr error) {
+	defer logging.Track(ctx, "person.service", "delete", nil)(&resultErr)
 	return s.repo.Delete(ctx, ID)
 }
 
-func (s *Service) ValidateCreateInput(data Person) error {
+func (s *Service) ValidateCreateInput(ctx context.Context, data Person) (resultErr error) {
+	defer logging.Track(ctx, "person.service", "validate_create", logging.InvalidInput)(&resultErr)
 	var messages []string
 	if data.Name == "" {
 		messages = append(messages, "Name cannot be empty")
@@ -51,7 +56,8 @@ func (s *Service) ValidateCreateInput(data Person) error {
 	}
 	return errors.New(strings.Join(messages, "; "))
 }
-func (s *Service) ValidateSearchParams(data SearchParams) error {
+func (s *Service) ValidateSearchParams(ctx context.Context, data SearchParams) (resultErr error) {
+	defer logging.Track(ctx, "person.service", "validate_search", logging.InvalidInput)(&resultErr)
 	if data.Page < 0 {
 		return errors.New("Page cannot be negative")
 	}

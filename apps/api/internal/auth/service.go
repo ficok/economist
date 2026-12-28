@@ -2,10 +2,11 @@ package auth
 
 import (
 	"api/internal/httpx"
+	"api/internal/logging"
 	"api/internal/user"
 	"context"
 	"errors"
-	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -39,39 +40,48 @@ func NewService(
 	return &Service{userRepo: repo, tokenService: tokenService, hasher: hasher}
 }
 
-func (s *Service) Login(ctx context.Context, request LoginRequest) (string, error) {
+func (s *Service) Login(ctx context.Context, request LoginRequest) (_ string, resultErr error) {
+	defer logging.Track(ctx, "auth.service", "login", loginFailure)(&resultErr)
+
 	user, err := s.userRepo.GetByUsername(ctx, request.Username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrInvalidCredentials
 	}
 	if err != nil {
-		fmt.Println(fmt.Errorf("error retrieving user for %s: %w", request.Username, err))
 		return "", err
 	}
-
 	if !user.Active {
 		return "", ErrInvalidCredentials
 	}
 
 	same, err := s.hasher.Compare(request.Password, user.PasswordHash)
 	if err != nil {
+		logging.Event(ctx, slog.LevelError, "auth.password", "verify", "failed", slog.String("error_code", "password_verification_failed"))
 		return "", ErrInvalidCredentials
 	}
-
-	if same {
-		token, err := s.tokenService.IssueAccessToken(ctx, httpx.SessionIdentity{
-			UserID:   user.ID,
-			PersonID: user.PersonID,
-		})
-		if err != nil {
-			fmt.Println(fmt.Errorf("error issuing access token: %w", err))
-			return "", err
-		}
-
-		return token, nil
-	} else {
+	if !same {
+		logging.Event(ctx, slog.LevelInfo, "auth.password", "verify", "rejected")
 		return "", ErrInvalidCredentials
 	}
+	logging.Event(ctx, slog.LevelInfo, "auth.password", "verify", "ok")
+
+	token, err := s.tokenService.IssueAccessToken(ctx, httpx.SessionIdentity{
+		UserID:   user.ID,
+		PersonID: user.PersonID,
+	})
+	if err != nil {
+		logging.Event(ctx, slog.LevelError, "auth.token", "issue", "failed", slog.String("error_code", "access_token_issuance_failed"))
+		return "", err
+	}
+	logging.Event(ctx, slog.LevelInfo, "auth.token", "issue", "ok")
+	return token, nil
+}
+
+func loginFailure(err error) (slog.Level, string) {
+	if errors.Is(err, ErrInvalidCredentials) {
+		return slog.LevelWarn, "invalid_credentials"
+	}
+	return logging.Failure(err)
 }
 
 func (s *Service) ChangePassword(ctx context.Context, request LoginRequest) error {

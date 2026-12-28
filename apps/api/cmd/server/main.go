@@ -4,11 +4,14 @@ import (
 	"api/internal/auth"
 	"api/internal/database"
 	"api/internal/httpx"
+	"api/internal/logging"
 	"api/internal/person"
 	"api/internal/transaction"
 	"api/internal/user"
 	"context"
-	"log"
+	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,17 +22,36 @@ import (
 )
 
 func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	logger, output, err := logging.Open(os.Getenv("LOG_FORMAT"), os.Getenv("LOG_DIR"))
+	if err != nil {
+		slog.Error("initialize logging", "component", "server.logging", "error", err)
+		return 1
+	}
+	slog.SetDefault(logger)
+	defer func() {
+		if err := output.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "close log output:", err)
+		}
+	}()
+
+	root := context.Background()
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
-		log.Fatal("DATABASE_URL is not set")
+		logging.Event(root, slog.LevelError, "server", "startup", "failed", slog.String("error_code", "missing_database_url"))
+		return 1
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(root, 5*time.Second)
 	defer cancel()
 
 	pool, err := database.Open(ctx, databaseURL)
 	if err != nil {
-		log.Fatalf("connect to database: %v", err)
+		logging.Event(root, slog.LevelError, "server", "startup", "failed", slog.String("error_code", "database_unavailable"))
+		return 1
 	}
 	defer pool.Close()
 
@@ -49,13 +71,15 @@ func main() {
 
 	tokenService, err := httpx.NewTokenService(os.Getenv("JWT_SECRET"))
 	if err != nil {
-		log.Fatal(err)
+		logging.Event(root, slog.LevelError, "server", "startup", "failed", slog.String("error_code", "invalid_jwt_secret"))
+		return 1
 	}
 
 	authService := auth.NewService(userRepo, *tokenService, hasher)
 	authHandler := auth.NewHandler(*authService)
 
 	r := chi.NewRouter()
+	r.Use(httpx.AccessLog)
 	r.Post("/api/auth/login", authHandler.Login)
 	r.Route("/api", func(r chi.Router) {
 		r.Use(httpx.Middleware(tokenService))
@@ -72,25 +96,38 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	serverErrors := make(chan error, 1)
-	go func() {
-		log.Println("API listening on port :8080")
-		serverErrors <- server.ListenAndServe()
-	}()
-
 	shutdown := make(chan os.Signal, 1)
 	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(shutdown)
+
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		logging.Event(root, slog.LevelError, "server", "listen", "failed", slog.Any("error", err))
+		return 1
+	}
+	logging.Event(root, slog.LevelInfo, "server", "listen", "ok", slog.String("address", listener.Addr().String()))
+
+	serverErrors := make(chan error, 1)
+	go func() {
+		serverErrors <- server.Serve(listener)
+	}()
 
 	select {
 	case err := <-serverErrors:
 		if err != nil && err != http.ErrServerClosed {
-			log.Fatal(err)
+			logging.Event(root, slog.LevelError, "server", "serve", "failed", slog.Any("error", err))
+			return 1
 		}
-	case <-shutdown:
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	case sig := <-shutdown:
+		logging.Event(root, slog.LevelInfo, "server", "shutdown", "started", slog.String("signal", sig.String()))
+		ctx, cancel := context.WithTimeout(root, 10*time.Second)
 		defer cancel()
 		if err := server.Shutdown(ctx); err != nil {
-			log.Printf("shutdown API server: %v", err)
+			logging.Event(root, slog.LevelError, "server", "shutdown", "failed", slog.Any("error", err))
+			_ = server.Close()
+			return 1
 		}
+		logging.Event(root, slog.LevelInfo, "server", "shutdown", "ok")
 	}
+	return 0
 }

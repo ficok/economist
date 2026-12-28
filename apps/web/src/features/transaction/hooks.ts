@@ -13,6 +13,7 @@ export function useTransactions(params: SearchTransactionsParams) {
     const userId = useAuthStore((s) => s.session?.userId);
     return useQuery({
         queryKey: ["transactions", userId, "search", params],
+        meta: { logOperation: "transaction.search" },
         queryFn: userId === undefined
             ? skipToken
             : ({ signal }) => {
@@ -27,6 +28,7 @@ export function useCreateTransaction() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationKey: ["transactions", userId, "create"],
+        meta: { logOperation: "transaction.create" },
         mutationFn: (input: CreateTransaction) => {
             requireActiveAccount(userId);
             return transactionApi.create(input);
@@ -40,6 +42,7 @@ export function useDeleteTransaction() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationKey: ["transactions", userId, "delete"],
+        meta: { logOperation: "transaction.delete" },
         mutationFn: (id: number) => {
             requireActiveAccount(userId);
             return transactionApi.delete(id);

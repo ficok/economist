@@ -1,8 +1,10 @@
 package transaction
 
 import (
+	"api/internal/logging"
 	"context"
 	"errors"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -27,19 +29,23 @@ func NewService(repo IRepository) *Service {
 	return &Service{repo: repo}
 }
 
-func (s *Service) Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error) {
+func (s *Service) Search(ctx context.Context, userID int64, params SearchParams) (_ []Transaction, resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "search", nil)(&resultErr)
 	return s.repo.Search(ctx, userID, params)
 }
 
-func (s *Service) Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error) {
+func (s *Service) Add(ctx context.Context, userID int64, data CreateTransaction) (_ int64, resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "create", nil)(&resultErr)
 	return s.repo.Add(ctx, userID, data)
 }
 
-func (s *Service) Delete(ctx context.Context, userID, id int64) error {
+func (s *Service) Delete(ctx context.Context, userID, id int64) (resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "delete", deleteFailure)(&resultErr)
 	return s.repo.Delete(ctx, userID, id)
 }
 
-func (s *Service) ValidateCreateInput(data CreateTransaction) error {
+func (s *Service) ValidateCreateInput(ctx context.Context, data CreateTransaction) (resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "validate_create", logging.InvalidInput)(&resultErr)
 	if !data.TypeID.valid() {
 		return errors.New("type must be income or expense")
 	}
@@ -55,7 +61,8 @@ func (s *Service) ValidateCreateInput(data CreateTransaction) error {
 	return nil
 }
 
-func (s *Service) ValidateSearchParams(params SearchParams) error {
+func (s *Service) ValidateSearchParams(ctx context.Context, params SearchParams) (resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "validate_search", logging.InvalidInput)(&resultErr)
 	if params.TypeID != nil && !params.TypeID.valid() {
 		return errors.New("type must be income or expense")
 	}
@@ -85,4 +92,11 @@ func (id CurrencyID) valid() bool {
 func validDate(value string) bool {
 	date, err := time.Parse(time.DateOnly, value)
 	return err == nil && date.Year() > 0 && date.Format(time.DateOnly) == value
+}
+
+func deleteFailure(err error) (slog.Level, string) {
+	if errors.Is(err, errNotFound) {
+		return slog.LevelInfo, "not_found"
+	}
+	return logging.Failure(err)
 }

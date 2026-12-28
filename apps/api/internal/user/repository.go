@@ -1,6 +1,8 @@
 package user
 
 import (
+	"api/internal/database"
+	"api/internal/logging"
 	"context"
 	"fmt"
 
@@ -19,7 +21,8 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 func (r *Repository) Search(
 	ctx context.Context,
 	params SearchParams,
-) ([]User, error) {
+) (_ []User, resultErr error) {
+	defer logging.Track(ctx, "user.repository", "search", database.Failure)(&resultErr)
 	query := sq.
 		Select("id", "person_id", "username", "active", "email", "phone", "created_at").
 		From("users").
@@ -90,7 +93,8 @@ func (r *Repository) Search(
 	return users, nil
 }
 
-func (r *Repository) Add(ctx context.Context, data CreateUser) (int64, error) {
+func (r *Repository) Add(ctx context.Context, data CreateUser) (_ int64, resultErr error) {
+	defer logging.Track(ctx, "user.repository", "create", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Insert("users").
 		Columns("username", "person_id", "email", "phone", "active", "password_hash").
@@ -112,7 +116,8 @@ func (r *Repository) Add(ctx context.Context, data CreateUser) (int64, error) {
 	return id, nil
 }
 
-func (r *Repository) Delete(ctx context.Context, ID int64) error {
+func (r *Repository) Delete(ctx context.Context, ID int64) (resultErr error) {
+	defer logging.Track(ctx, "user.repository", "delete", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Update("users").
 		Set("deleted", sq.Expr("true")).
@@ -138,7 +143,8 @@ func (r *Repository) Delete(ctx context.Context, ID int64) error {
 	return nil
 }
 
-func (r *Repository) GetByUsername(ctx context.Context, username string) (*User, error) {
+func (r *Repository) GetByUsername(ctx context.Context, username string) (_ *User, resultErr error) {
+	defer logging.Track(ctx, "user.repository", "get_by_username", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Select("id", "person_id", "username", "active", "email", "phone", "created_at", "password_hash").
 		From("users").
@@ -171,7 +177,8 @@ func (r *Repository) GetByUsername(ctx context.Context, username string) (*User,
 	return &u, nil
 }
 
-func (r *Repository) GetByID(ctx context.Context, ID int64) (*User, error) {
+func (r *Repository) GetByID(ctx context.Context, ID int64) (_ *User, resultErr error) {
+	defer logging.Track(ctx, "user.repository", "get_by_id", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Select("id", "person_id", "username", "active", "email", "phone", "created_at", "password_hash").
 		From("users").

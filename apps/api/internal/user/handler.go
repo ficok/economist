@@ -4,7 +4,6 @@ import (
 	"api/internal/httpx"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strconv"
 
@@ -16,8 +15,8 @@ type IService interface {
 	Add(ctx context.Context, data CreateUser) (int64, error)
 	Delete(ctx context.Context, ID int64) error
 
-	ValidateCreateInput(data CreateUser) error
-	ValidateSearchParams(data SearchParams) error
+	ValidateCreateInput(ctx context.Context, data CreateUser) error
+	ValidateSearchParams(ctx context.Context, data SearchParams) error
 }
 
 type Handler struct {
@@ -43,11 +42,10 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 
 	if err := decoder.Decode(&input); err != nil {
 		httpx.WriteStatus(w, http.StatusBadRequest)
-		fmt.Println(fmt.Errorf("json decoding: %w", err))
 		return
 	}
 
-	if err := h.service.ValidateSearchParams(input); err != nil {
+	if err := h.service.ValidateSearchParams(r.Context(), input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err)
 		return
 	}
@@ -70,11 +68,10 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 
 	if err := decoder.Decode(&input); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Println(fmt.Errorf("json decode: %w", err))
 		return
 	}
 
-	if err := h.service.ValidateCreateInput(input); err != nil {
+	if err := h.service.ValidateCreateInput(r.Context(), input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}

@@ -16,8 +16,8 @@ type IService interface {
 	Add(ctx context.Context, data Person) (int64, error)
 	Delete(ctx context.Context, ID int64) error
 
-	ValidateCreateInput(data Person) error
-	ValidateSearchParams(data SearchParams) error
+	ValidateCreateInput(ctx context.Context, data Person) error
+	ValidateSearchParams(ctx context.Context, data SearchParams) error
 }
 
 type Handler struct {
@@ -46,7 +46,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.ValidateSearchParams(input); err != nil {
+	if err := h.service.ValidateSearchParams(r.Context(), input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err)
 		return
 	}
@@ -72,7 +72,7 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.ValidateCreateInput(input); err != nil {
+	if err := h.service.ValidateCreateInput(r.Context(), input); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}

@@ -1,8 +1,10 @@
 import { create } from "zustand";
+import { isCorrelationId } from "@/shared/logging";
 
 interface Session {
     accessToken: string;
     userId: number;
+    sessionId?: string;
 }
 
 interface AuthState {
@@ -20,7 +22,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         }
 
         const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const claims = JSON.parse(atob(payload)) as { sub?: unknown } | null;
+        const claims = JSON.parse(atob(payload)) as { sub?: unknown; sid?: unknown } | null;
         const subject = claims?.sub;
         const userId = typeof subject === "string" && /^[0-9]+$/.test(subject)
             ? Number(subject)
@@ -29,7 +31,8 @@ export const useAuthStore = create<AuthState>((set) => ({
             throw new Error("Invalid session user ID");
         }
 
-        set({ session: { accessToken, userId } });
+        const sessionId = isCorrelationId(claims?.sid) ? claims.sid : undefined;
+        set({ session: { accessToken, userId, sessionId } });
     },
     clearSession: () => set({ session: null }),
 }));
