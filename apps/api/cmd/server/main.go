@@ -95,6 +95,16 @@ func run() int {
 		})
 	})
 
+	if webDir := os.Getenv("WEB_DIR"); webDir != "" {
+		frontend, err := httpx.Frontend(webDir)
+		if err != nil {
+			logging.Event(root, slog.LevelError, "server", "startup", "failed",
+				slog.String("error_code", "invalid_web_dir"), slog.Any("error", err))
+			return 1
+		}
+		r.Handle("/*", frontend)
+	}
+
 	server := &http.Server{
 		Addr:         ":8080",
 		Handler:      r,

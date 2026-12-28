@@ -32,3 +32,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# Local Docker Compose secrets
+/.secrets/
