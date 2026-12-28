@@ -1,66 +1,64 @@
 package person
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
 
-	"github.com/ficok/economist/apps/api/internal/httpx"
+	"api/internal/httpx"
+
+	"github.com/go-chi/chi/v5"
 )
 
-type Handler struct {
-	repo IRepository
+type IService interface {
+	Search(ctx context.Context, params SearchParams) ([]Person, error)
+	Add(ctx context.Context, data Person) (int64, error)
+	Delete(ctx context.Context, ID int64) error
+
+	ValidateCreateInput(ctx context.Context, data Person) error
+	ValidateSearchParams(ctx context.Context, data SearchParams) error
 }
 
-func NewHandler(repo IRepository) *Handler {
-	return &Handler{repo: repo}
+type Handler struct {
+	service IService
+}
+
+func NewHandler(service IService) *Handler {
+	return &Handler{service: service}
+}
+
+func (h *Handler) Routes() chi.Router {
+	r := chi.NewRouter()
+	r.Post("/search", h.Search)
+	r.Post("/", h.Add)
+	r.Delete("/{id}", h.Delete)
+	return r
 }
 
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
+	var input SearchParams
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
 
-	params := SearchParams{
-		Page:     1,
-		PageSize: 20,
+	if err := decoder.Decode(&input); err != nil {
+		httpx.WriteStatus(w, http.StatusBadRequest)
+		return
 	}
 
-	if name := query.Get("name"); name != "" {
-		params.Name = &name
+	if err := h.service.ValidateSearchParams(r.Context(), input); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, err)
+		return
 	}
 
-	if surname := query.Get("surname"); surname != "" {
-		params.Surname = &surname
-	}
-
-	if page := query.Get("page"); page != "" {
-		value, err := strconv.Atoi(page)
-		if err != nil || value < 1 {
-			http.Error(w, "inavlid page", http.StatusBadRequest)
-			return
-		}
-		params.Page = value
-	}
-
-	if pageSize := query.Get("page_size"); pageSize != "" {
-		value, err := strconv.Atoi(pageSize)
-		if err != nil || value > 100 {
-			http.Error(w, "invalid page_size", http.StatusBadRequest)
-			return
-		}
-		params.PageSize = value
-	}
-
-	persons, err := h.repo.Search(r.Context(), params)
+	response, err := h.service.Search(r.Context(), input)
 	if err != nil {
-		http.Error(w, "falied to search persons", http.StatusInternalServerError)
+		httpx.WriteJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(persons); err != nil {
-		// the response may alraedy have been partiall written??
-		return
-	}
+	httpx.WriteJSON(w, http.StatusOK, response)
+
 }
 
 func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
@@ -70,53 +68,34 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(&input); err != nil {
-		httpx.WriteError(
-			w,
-			http.StatusBadRequest,
-			"invalid_json",
-			"request body must contain valid person json",
-		)
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	id, err := h.repo.Add(r.Context(), input)
+	if err := h.service.ValidateCreateInput(r.Context(), input); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response, err := h.service.Add(r.Context(), input)
 	if err != nil {
-		httpx.WriteError(
-			w,
-			http.StatusInternalServerError,
-			"internal_error",
-			"failed to add person",
-		)
+		httpx.WriteJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
-		"id": id,
-		"name": input.Name,
-		"surname": input.Surname,
-	})
+	httpx.WriteJSON(w, http.StatusCreated, response)
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id < 0 {
-		httpx.WriteError(
-			w,
-			http.StatusBadRequest,
-			"invalid_id",
-			"id must be a positive integer",
-		)
+	if err != nil || id <= 0 {
+		httpx.WriteStatus(w, http.StatusBadRequest)
 		return
 	}
 
-	err = h.repo.Delete(r.Context(), id)
+	err = h.service.Delete(r.Context(), id)
 	if err != nil {
-		httpx.WriteError(
-			w,
-			http.StatusInternalServerError,
-			"internal_error",
-			"failed to delete a person",
-		)
+		httpx.WriteJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 

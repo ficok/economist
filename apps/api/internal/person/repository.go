@@ -1,8 +1,11 @@
 package person
 
 import (
+	"api/internal/database"
+	"api/internal/logging"
 	"context"
 	"fmt"
+
 	sq "github.com/Masterminds/squirrel"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -18,9 +21,10 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 func (r *Repository) Search(
 	ctx context.Context,
 	params SearchParams,
-) ([]Person, error) {
+) (_ []Person, resultErr error) {
+	defer logging.Track(ctx, "person.repository", "search", database.Failure)(&resultErr)
 	query := sq.
-		Select("id", "name", "surname", "created_at").
+		Select("id", "name", "surname", "email", "phone", "created_at").
 		From("persons").
 		Where(sq.Eq{"deleted": false}).
 		PlaceholderFormat(sq.Dollar)
@@ -28,9 +32,32 @@ func (r *Repository) Search(
 	if params.Name != nil && *params.Name != "" {
 		query = query.Where(sq.Expr("name ILIKE ?", "%"+*params.Name+"%"))
 	}
-
 	if params.Surname != nil && *params.Surname != "" {
 		query = query.Where(sq.Expr("surname ILIKE ?", "%"+*params.Surname+"%"))
+	}
+	if params.Email != nil && *params.Email != "" {
+		query = query.Where(sq.Expr("email ILIKE ?", "%"+*params.Email+"%"))
+	}
+	if params.Phone != nil && *params.Phone != "" {
+		query = query.Where(sq.Expr("phone ILIKE ?", "%"+*params.Phone+"%"))
+	}
+	if params.NoAssignedUser != nil {
+		const hasUser = "exists (select 1 from users where users.person_id = persons.id)"
+		if *params.NoAssignedUser {
+			query = query.Where(sq.Expr("not " + hasUser))
+		} else {
+			query = query.Where(sq.Expr(hasUser))
+		}
+	}
+
+	if params.Keyword != nil && *params.Keyword != "" {
+		pattern := "%" + *params.Keyword + "%"
+		match := sq.Or{
+			sq.ILike{"name": pattern},
+			sq.ILike{"surname": pattern},
+			sq.ILike{"phone": pattern},
+		}
+		query = query.Where(match)
 	}
 
 	query = query.OrderBy("id asc")
@@ -65,6 +92,8 @@ func (r *Repository) Search(
 			&p.ID,
 			&p.Name,
 			&p.Surname,
+			&p.Email,
+			&p.Phone,
 			&p.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan person: %w", err)
@@ -80,11 +109,12 @@ func (r *Repository) Search(
 	return persons, nil
 }
 
-func (r *Repository) Add(ctx context.Context, data Person) (int64, error) {
+func (r *Repository) Add(ctx context.Context, data Person) (_ int64, resultErr error) {
+	defer logging.Track(ctx, "person.repository", "create", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Insert("persons").
-		Columns("name", "surname").
-		Values(data.Name, data.Surname).
+		Columns("name", "surname", "email", "phone").
+		Values(data.Name, data.Surname, data.Email, data.Phone).
 		Suffix("returning id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -102,7 +132,8 @@ func (r *Repository) Add(ctx context.Context, data Person) (int64, error) {
 	return id, nil
 }
 
-func (r *Repository) Delete(ctx context.Context, ID int64) error {
+func (r *Repository) Delete(ctx context.Context, ID int64) (resultErr error) {
+	defer logging.Track(ctx, "person.repository", "delete", database.Failure)(&resultErr)
 	query, args, err := sq.
 		Update("persons").
 		Set("deleted", sq.Expr("true")).
@@ -111,7 +142,7 @@ func (r *Repository) Delete(ctx context.Context, ID int64) error {
 		Where(sq.Eq{"deleted": false}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	
+
 	if err != nil {
 		return err
 	}

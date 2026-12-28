@@ -1,0 +1,39 @@
+package transaction
+
+import "time"
+
+type TypeID int16
+
+const (
+	Income  TypeID = 1
+	Expense TypeID = 2
+)
+
+type CurrencyID int16
+
+// Currency IDs use the ISO 4217 numeric codes.
+const (
+	EUR CurrencyID = 978
+	RSD CurrencyID = 941
+	USD CurrencyID = 840
+)
+
+type CreateTransaction struct {
+	TypeID     TypeID     `json:"type_id"`
+	CurrencyID CurrencyID `json:"currency_id"`
+	Value      string     `json:"value"`
+	Date       string     `json:"date"`
+}
+
+type Transaction struct {
+	ID int64 `json:"id"`
+	CreateTransaction
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type SearchParams struct {
+	TypeID     *TypeID     `json:"type_id"`
+	CurrencyID *CurrencyID `json:"currency_id"`
+	DateFrom   *string     `json:"date_from"`
+	DateTo     *string     `json:"date_to"`
+}

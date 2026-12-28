@@ -1,0 +1,43 @@
+name: economist-demo
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: economist
+      POSTGRES_USER: economist
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - source: db_password
+        mode: 0400
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "economist", "-d", "economist"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: ${ECONOMIST_IMAGE:-economist:local}
+    build: .
+    environment:
+      APP_ORIGIN: http://localhost:${DEMO_PORT:-8088}
+      DATABASE_URL: postgres://economist@db:5432/economist?sslmode=disable
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      SEED_DEMO: "true"
+    secrets:
+      - source: db_password
+        mode: 0400
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8088}:8080"
+
+secrets:
+  db_password:
+    environment: ECONOMIST_DB_PASSWORD
+
+volumes:
+  postgres_data:

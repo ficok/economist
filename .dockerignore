@@ -1,0 +1,11 @@
+.git
+.github
+.agents
+.aws
+.codex
+.secrets
+**/.env*
+**/.npmrc
+**/node_modules
+**/dist
+**/logs
