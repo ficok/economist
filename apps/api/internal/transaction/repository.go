@@ -42,6 +42,12 @@ func (r *Repository) Search(ctx context.Context, userID int64, params SearchPara
 			join categories on categories.id = transaction_categories.category_id
 			where transaction_categories.transaction_id = transactions.id
 			order by lower(categories.name)
+		)`, `(
+			select coalesce(sources.name, persons.name || ' ' || persons.surname)
+			from transaction_sources
+			join sources on sources.id = transaction_sources.source_id
+			left join persons on persons.id = sources.person_id
+			where transaction_sources.transaction_id = transactions.id
 		)`).
 		From("transactions").
 		Where(sq.Eq{"user_id": userID}).
@@ -77,7 +83,7 @@ func (r *Repository) Search(ctx context.Context, userID int64, params SearchPara
 		var transaction Transaction
 		var date time.Time
 		if err := rows.Scan(&transaction.ID, &transaction.TypeID, &transaction.CurrencyID,
-			&transaction.Value, &date, &transaction.CreatedAt, &transaction.Categories); err != nil {
+			&transaction.Value, &date, &transaction.CreatedAt, &transaction.Categories, &transaction.SourceName); err != nil {
 			return nil, fmt.Errorf("scan transaction: %w", err)
 		}
 		transaction.Date = date.Format(time.DateOnly)
@@ -96,39 +102,24 @@ func (r *Repository) Add(ctx context.Context, userID int64, data CreateTransacti
 		returning id`
 	var id int64
 	args := []any{userID, data.TypeID, data.CurrencyID, data.Value, data.Date}
-	if len(data.CategoryNames) == 0 {
+	if len(data.CategoryNames) == 0 && data.Source == nil {
 		if err := r.pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
 			return 0, fmt.Errorf("insert transaction: %w", err)
 		}
 		return id, nil
 	}
 
-	names := make([]string, len(data.CategoryNames))
-	for i, name := range data.CategoryNames {
-		names[i] = strings.TrimSpace(name)
-	}
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, query, args...).Scan(&id); err != nil {
 			return fmt.Errorf("insert transaction: %w", err)
 		}
-
-		const createCategories = `insert into categories (user_id, name)
-			select distinct on (lower(name)) $1::integer, name
-			from unnest($2::text[]) with ordinality as input(name, position)
-			order by lower(name), position
-			on conflict (user_id, lower(name)) do nothing`
-		if _, err := tx.Exec(ctx, createCategories, userID, names); err != nil {
-			return fmt.Errorf("create categories: %w", err)
+		if len(data.CategoryNames) > 0 {
+			if err := attachCategories(ctx, tx, userID, id, data.TypeID, data.CategoryNames); err != nil {
+				return err
+			}
 		}
-
-		// A separate statement sees categories committed by concurrent inserts
-		// that the previous statement skipped on a uniqueness conflict.
-		const linkCategories = `insert into transaction_categories (transaction_id, category_id, user_id, type_id)
-			select $1, id, user_id, $2 from categories
-			where user_id = $3
-				and lower(name) in (select lower(name) from unnest($4::text[]) as input(name))`
-		if _, err := tx.Exec(ctx, linkCategories, id, data.TypeID, userID, names); err != nil {
-			return fmt.Errorf("attach categories: %w", err)
+		if data.Source != nil {
+			return attachSource(ctx, tx, userID, id, data.TypeID, *data.Source)
 		}
 		return nil
 	})
@@ -136,6 +127,32 @@ func (r *Repository) Add(ctx context.Context, userID int64, data CreateTransacti
 		return 0, err
 	}
 	return id, nil
+}
+
+func attachCategories(ctx context.Context, tx pgx.Tx, userID, transactionID int64, typeID TypeID, categoryNames []string) error {
+	names := make([]string, len(categoryNames))
+	for i, name := range categoryNames {
+		names[i] = strings.TrimSpace(name)
+	}
+	const createCategories = `insert into categories (user_id, name)
+		select distinct on (lower(name)) $1::integer, name
+		from unnest($2::text[]) with ordinality as input(name, position)
+		order by lower(name), position
+		on conflict (user_id, lower(name)) do nothing`
+	if _, err := tx.Exec(ctx, createCategories, userID, names); err != nil {
+		return fmt.Errorf("create categories: %w", err)
+	}
+
+	// A separate statement sees categories committed by concurrent inserts
+	// that the previous statement skipped on a uniqueness conflict.
+	const linkCategories = `insert into transaction_categories (transaction_id, category_id, user_id, type_id)
+		select $1, id, user_id, $2 from categories
+		where user_id = $3
+			and lower(name) in (select lower(name) from unnest($4::text[]) as input(name))`
+	if _, err := tx.Exec(ctx, linkCategories, transactionID, typeID, userID, names); err != nil {
+		return fmt.Errorf("attach categories: %w", err)
+	}
+	return nil
 }
 
 func (r *Repository) Delete(ctx context.Context, userID, id int64) (resultErr error) {

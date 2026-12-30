@@ -90,6 +90,9 @@ func TestTransactionOwnership(t *testing.T) {
 			if _, err := pool.Exec(ctx, "delete from categories where user_id = $1", id); err != nil {
 				t.Error(err)
 			}
+			if _, err := pool.Exec(ctx, "delete from sources where user_id = $1", id); err != nil {
+				t.Error(err)
+			}
 			if _, err := pool.Exec(ctx, "delete from users where id = $1", id); err != nil {
 				t.Error(err)
 			}
@@ -257,6 +260,85 @@ func TestTransactionOwnership(t *testing.T) {
 		if body := request(http.MethodPost, "/search", `{"date_from":"2026-12-31"}`, owner, http.StatusOK); string(body) != "[]\n" {
 			t.Fatalf("expected the failed transaction to roll back, got %s", body)
 		}
+	})
+	t.Run("income sources", func(t *testing.T) {
+		const income = `{"type_id":1,"currency_id":941,"value":"5","date":"2027-01-02","source":%s}`
+		const named = `{"name":" Acme "}`
+		person := fmt.Sprintf(`{"person_id":%d}`, personID)
+		request(http.MethodGet, "/sources", "", session{}, http.StatusUnauthorized)
+		request(http.MethodPost, "", strings.Replace(fmt.Sprintf(income, named), `"type_id":1`, `"type_id":2`, 1), owner, http.StatusBadRequest)
+		request(http.MethodPost, "", fmt.Sprintf(income, fmt.Sprintf(`{"name":"Acme","person_id":%d}`, personID)), owner, http.StatusBadRequest)
+		request(http.MethodPost, "", fmt.Sprintf(income, named), owner, http.StatusCreated)
+		request(http.MethodPost, "", fmt.Sprintf(income, `{"name":"ACME"}`), owner, http.StatusCreated)
+		request(http.MethodPost, "", fmt.Sprintf(income, person), owner, http.StatusCreated)
+		request(http.MethodPost, "", fmt.Sprintf(income, person), owner, http.StatusCreated)
+		request(http.MethodPost, "", fmt.Sprintf(income, `{"name":"acme"}`), other, http.StatusCreated)
+
+		assertSources := func(token session, want []string) []transaction.Source {
+			t.Helper()
+			body := request(http.MethodGet, "/sources", "", token, http.StatusOK)
+			var sources []transaction.Source
+			if err := json.Unmarshal(body, &sources); err != nil || len(sources) != len(want) {
+				t.Fatalf("sources: got %s, want %v, error %v", body, want, err)
+			}
+			for i, source := range sources {
+				if source.Name != want[i] {
+					t.Fatalf("sources: got %s, want %v", body, want)
+				}
+			}
+			return sources
+		}
+		sources := assertSources(owner, []string{"Acme", "Transaction Test"})
+		if sources[0].PersonID != nil || sources[1].PersonID == nil || *sources[1].PersonID != personID {
+			t.Fatalf("unexpected source identities: %+v", sources)
+		}
+		assertSources(other, []string{"acme"})
+
+		assertIncomeSources := func() {
+			t.Helper()
+			body := request(http.MethodPost, "/search", `{"date_from":"2027-01-02"}`, owner, http.StatusOK)
+			var rows []transaction.Transaction
+			want := []string{"Transaction Test", "Transaction Test", "Acme", "Acme"}
+			if err := json.Unmarshal(body, &rows); err != nil || len(rows) != len(want) {
+				t.Fatalf("unexpected incomes: %s, error %v", body, err)
+			}
+			for i, row := range rows {
+				if row.SourceName == nil || *row.SourceName != want[i] {
+					t.Fatalf("expected sources %v, got %s", want, body)
+				}
+			}
+		}
+		assertIncomeSources()
+
+		if _, err := pool.Exec(ctx, `insert into transaction_sources (transaction_id, source_id, user_id)
+			select transactions.id, sources.id, transactions.user_id
+			from transactions cross join sources
+			where transactions.user_id = $1 and sources.user_id = $2
+				and transactions.type_id = 1 and transactions.date < '2027-01-02'
+			limit 1`, ownerID, otherID); err == nil {
+			t.Fatal("expected the database to reject another account's source")
+		}
+		if _, err := pool.Exec(ctx, `insert into transaction_sources (transaction_id, source_id, user_id)
+			select transactions.id, sources.id, transactions.user_id
+			from transactions join sources using (user_id)
+			where transactions.user_id = $1 and transactions.type_id = 2
+			limit 1`, ownerID); err == nil {
+			t.Fatal("expected the database to reject a source on an expense")
+		}
+		if _, err := pool.Exec(ctx, `insert into transaction_sources (transaction_id, source_id, user_id)
+			select transaction_sources.transaction_id, sources.id, sources.user_id
+			from transaction_sources join sources using (user_id)
+			where sources.user_id = $1 and sources.id <> transaction_sources.source_id
+			limit 1`, ownerID); err == nil {
+			t.Fatal("expected the database to reject a second source")
+		}
+
+		if _, err := pool.Exec(ctx, "update persons set deleted = true, deleted_at = now() where id = $1", personID); err != nil {
+			t.Fatal(err)
+		}
+		request(http.MethodPost, "", fmt.Sprintf(income, person), owner, http.StatusBadRequest)
+		assertSources(owner, []string{"Acme"})
+		assertIncomeSources()
 	})
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"math/big"
 	"regexp"
 	"strings"
@@ -15,6 +16,7 @@ import (
 var (
 	errNotFound           = errors.New("transaction not found")
 	errInvalidBalanceDate = errors.New("balance date must be a valid YYYY-MM-DD date")
+	errSourceUnavailable  = errors.New("the selected person is no longer available as a source")
 	valueFormat           = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$`)
 )
 
@@ -22,6 +24,7 @@ type IRepository interface {
 	Balances(ctx context.Context, userID int64, asOf string) (CurrencyBalances, error)
 	Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error)
 	Categories(ctx context.Context, userID int64) ([]string, error)
+	Sources(ctx context.Context, userID int64) ([]Source, error)
 	Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error)
 	Delete(ctx context.Context, userID, id int64) error
 }
@@ -108,6 +111,11 @@ func (s *Service) Categories(ctx context.Context, userID int64) (_ []string, res
 	return s.repo.Categories(ctx, userID)
 }
 
+func (s *Service) Sources(ctx context.Context, userID int64) (_ []Source, resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "sources", nil)(&resultErr)
+	return s.repo.Sources(ctx, userID)
+}
+
 func (s *Service) Add(ctx context.Context, userID int64, data CreateTransaction) (_ int64, resultErr error) {
 	defer logging.Track(ctx, "transaction.service", "create", nil)(&resultErr)
 	return s.repo.Add(ctx, userID, data)
@@ -139,6 +147,23 @@ func (s *Service) ValidateCreateInput(ctx context.Context, data CreateTransactio
 		name = strings.TrimSpace(name)
 		if name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsRune(name, 0) {
 			return errors.New("category names must contain 1 to 80 characters and cannot contain NUL")
+		}
+	}
+	if source := data.Source; source != nil {
+		if data.TypeID != Income {
+			return errors.New("a source can only be added to income")
+		}
+		if (source.Name == nil) == (source.PersonID == nil) {
+			return errors.New("provide one source name or person")
+		}
+		if source.Name != nil {
+			name := strings.TrimSpace(*source.Name)
+			if name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsRune(name, 0) {
+				return errors.New("source names must contain 1 to 80 characters and cannot contain NUL")
+			}
+		}
+		if source.PersonID != nil && (*source.PersonID <= 0 || *source.PersonID > math.MaxInt32) {
+			return errors.New("invalid source person ID")
 		}
 	}
 	return nil

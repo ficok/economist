@@ -6,8 +6,10 @@ const currencySchema = z.literal([941, 978, 840], { error: "Select a currency" }
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 export type Currency = z.infer<typeof currencySchema>;
 
+export const incomeType = 1;
 export const expenseType = 2;
 export const categoryNameLimit = 80;
+export const sourceNameLimit = 80;
 
 export const transactionTypeLabels: Record<TransactionType, string> = {
     1: "Income",
@@ -61,6 +63,16 @@ const dateSchema = z.string().refine(
     "Enter a valid date in dd/mm/yyyy format",
 );
 
+const sourceSelectionSchema = z.union([
+    z.strictObject({
+        name: z.string().refine(
+            (name) => name.trim() !== "" && Array.from(name.trim()).length <= sourceNameLimit && !name.includes("\0"),
+            `Enter a source name with up to ${sourceNameLimit} characters`,
+        ),
+    }),
+    z.strictObject({ person_id: z.number().int().positive().max(2_147_483_647) }),
+]);
+
 export const createTransactionSchema = z.object({
     type_id: transactionTypeSchema,
     currency_id: currencySchema,
@@ -72,6 +84,7 @@ export const createTransactionSchema = z.object({
         (name) => name.trim() !== "" && Array.from(name.trim()).length <= categoryNameLimit && !name.includes("\0"),
         `Enter a category name with up to ${categoryNameLimit} characters`,
     )).optional(),
+    source: sourceSelectionSchema.nullish(),
 });
 
 export const searchTransactionsSchema = z.object({
@@ -89,12 +102,15 @@ export const searchTransactionsSchema = z.object({
 );
 
 export type CreateTransaction = z.infer<typeof createTransactionSchema>;
+export type SourceSelection = z.infer<typeof sourceSelectionSchema>;
+export type TransactionSource = { name: string; person_id: number | null };
 export type SearchTransactionsParams = z.infer<typeof searchTransactionsSchema>;
 
-export type Transaction = Omit<CreateTransaction, "category_names"> & {
+export type Transaction = Omit<CreateTransaction, "category_names" | "source"> & {
     id: number;
     created_at: string;
     categories?: string[] | null;
+    source_name?: string | null;
 };
 
 export type TransactionBalance = {

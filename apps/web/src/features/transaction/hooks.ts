@@ -23,6 +23,20 @@ export function useTransactionCategories() {
     });
 }
 
+export function useTransactionSources() {
+    const userId = useAuthStore((s) => s.session?.userId);
+    return useQuery({
+        queryKey: ["transactions", userId, "sources"],
+        meta: { logOperation: "transaction.sources" },
+        queryFn: userId === undefined
+            ? skipToken
+            : ({ signal }) => {
+                requireActiveAccount(userId);
+                return transactionApi.sources(signal);
+            },
+    });
+}
+
 export function useTransactionBalance(asOf: string) {
     const userId = useAuthStore((s) => s.session?.userId);
     return useQuery({
