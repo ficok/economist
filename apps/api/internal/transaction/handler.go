@@ -15,6 +15,7 @@ import (
 type IService interface {
 	Balance(ctx context.Context, userID int64, asOf string) (Balance, error)
 	Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error)
+	Categories(ctx context.Context, userID int64) ([]string, error)
 	Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error)
 	Delete(ctx context.Context, userID, id int64) error
 	ValidateCreateInput(ctx context.Context, data CreateTransaction) error
@@ -32,6 +33,7 @@ func NewHandler(service IService) *Handler {
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/balance", h.Balance)
+	r.Get("/categories", h.Categories)
 	r.Post("/search", h.Search)
 	r.Post("/", h.Add)
 	r.Delete("/{id}", h.Delete)
@@ -76,6 +78,20 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, response)
+}
+
+func (h *Handler) Categories(w http.ResponseWriter, r *http.Request) {
+	session, ok := httpx.SessionFromContext(r.Context())
+	if !ok {
+		httpx.WriteStatus(w, http.StatusUnauthorized)
+		return
+	}
+	names, err := h.service.Categories(r.Context(), session.UserID)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, "could not load categories")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, names)
 }
 
 func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {

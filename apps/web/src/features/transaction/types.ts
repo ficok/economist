@@ -6,6 +6,9 @@ const currencySchema = z.literal([941, 978, 840], { error: "Select a currency" }
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 export type Currency = z.infer<typeof currencySchema>;
 
+export const expenseType = 2;
+export const categoryNameLimit = 80;
+
 export const transactionTypeLabels: Record<TransactionType, string> = {
     1: "Income",
     2: "Expense",
@@ -65,6 +68,10 @@ export const createTransactionSchema = z.object({
         .regex(/^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$/, "Enter up to 15 digits before the decimal point and 4 after it")
         .refine((value) => /[1-9]/.test(value), "Amount must be greater than zero"),
     date: dateSchema,
+    category_names: z.array(z.string().refine(
+        (name) => name.trim() !== "" && Array.from(name.trim()).length <= categoryNameLimit && !name.includes("\0"),
+        `Enter a category name with up to ${categoryNameLimit} characters`,
+    )).optional(),
 });
 
 export const searchTransactionsSchema = z.object({
@@ -84,9 +91,10 @@ export const searchTransactionsSchema = z.object({
 export type CreateTransaction = z.infer<typeof createTransactionSchema>;
 export type SearchTransactionsParams = z.infer<typeof searchTransactionsSchema>;
 
-export type Transaction = CreateTransaction & {
+export type Transaction = Omit<CreateTransaction, "category_names"> & {
     id: number;
     created_at: string;
+    categories?: string[] | null;
 };
 
 export type TransactionBalance = {

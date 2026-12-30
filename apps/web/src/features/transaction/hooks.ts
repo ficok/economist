@@ -9,6 +9,20 @@ function requireActiveAccount(userId: number | undefined) {
     }
 }
 
+export function useTransactionCategories() {
+    const userId = useAuthStore((s) => s.session?.userId);
+    return useQuery({
+        queryKey: ["transactions", userId, "categories"],
+        meta: { logOperation: "transaction.categories" },
+        queryFn: userId === undefined
+            ? skipToken
+            : ({ signal }) => {
+                requireActiveAccount(userId);
+                return transactionApi.categories(signal);
+            },
+    });
+}
+
 export function useTransactionBalance(asOf: string) {
     const userId = useAuthStore((s) => s.session?.userId);
     return useQuery({

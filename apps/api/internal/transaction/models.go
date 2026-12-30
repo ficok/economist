@@ -19,16 +19,18 @@ const (
 )
 
 type CreateTransaction struct {
-	TypeID     TypeID     `json:"type_id"`
-	CurrencyID CurrencyID `json:"currency_id"`
-	Value      string     `json:"value"`
-	Date       string     `json:"date"`
+	TypeID        TypeID     `json:"type_id"`
+	CurrencyID    CurrencyID `json:"currency_id"`
+	Value         string     `json:"value"`
+	Date          string     `json:"date"`
+	CategoryNames []string   `json:"category_names,omitempty"`
 }
 
 type Transaction struct {
 	ID int64 `json:"id"`
 	CreateTransaction
-	CreatedAt time.Time `json:"created_at"`
+	CreatedAt  time.Time `json:"created_at"`
+	Categories []string  `json:"categories"`
 }
 
 type SearchParams struct {

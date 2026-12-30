@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -86,6 +87,9 @@ func TestTransactionOwnership(t *testing.T) {
 			if _, err := pool.Exec(ctx, "delete from transactions where user_id = $1", id); err != nil {
 				t.Error(err)
 			}
+			if _, err := pool.Exec(ctx, "delete from categories where user_id = $1", id); err != nil {
+				t.Error(err)
+			}
 			if _, err := pool.Exec(ctx, "delete from users where id = $1", id); err != nil {
 				t.Error(err)
 			}
@@ -109,7 +113,7 @@ func TestTransactionOwnership(t *testing.T) {
 	}
 
 	owner, ownerID := createAccount("owner", &personID)
-	other, _ := createAccount("other", &personID)
+	other, otherID := createAccount("other", &personID)
 	unlinked, _ := createAccount("unlinked", nil)
 
 	request := func(method, path, body string, authSession session, status int) []byte {
@@ -209,6 +213,51 @@ func TestTransactionOwnership(t *testing.T) {
 	if offline := checkBalance(owner); offline.Currencies != expectedCurrencies || offline.TotalRSD != nil {
 		t.Fatalf("expected original currency balances during provider outage, got %+v", offline)
 	}
+
+	t.Run("expense categories", func(t *testing.T) {
+		const expense = `{"type_id":2,"currency_id":941,"value":"5","date":"2026-12-30","category_names":[" Movies ","movies","Snacks"]}`
+		request(http.MethodGet, "/categories", "", session{}, http.StatusUnauthorized)
+		request(http.MethodPost, "", strings.Replace(expense, `"type_id":2`, `"type_id":1`, 1), owner, http.StatusBadRequest)
+		request(http.MethodPost, "", expense, owner, http.StatusCreated)
+		request(http.MethodPost, "", strings.Replace(expense, `[" Movies ","movies","Snacks"]`, `["MOVIES"]`, 1), owner, http.StatusCreated)
+		request(http.MethodPost, "", strings.Replace(expense, `[" Movies ","movies","Snacks"]`, `["movies"]`, 1), other, http.StatusCreated)
+
+		assertCategories := func(token session, want []string) {
+			t.Helper()
+			body := request(http.MethodGet, "/categories", "", token, http.StatusOK)
+			var names []string
+			if err := json.Unmarshal(body, &names); err != nil || !slices.Equal(names, want) {
+				t.Fatalf("categories: got %s, want %v, error %v", body, want, err)
+			}
+		}
+		assertCategories(owner, []string{"Movies", "Snacks"})
+		assertCategories(other, []string{"movies"})
+
+		var rows []transaction.Transaction
+		body := request(http.MethodPost, "/search", `{"date_from":"2026-12-30"}`, owner, http.StatusOK)
+		if err := json.Unmarshal(body, &rows); err != nil || len(rows) != 2 ||
+			!slices.Equal(rows[0].Categories, []string{"Movies"}) ||
+			!slices.Equal(rows[1].Categories, []string{"Movies", "Snacks"}) {
+			t.Fatalf("expected two expenses with attached categories, got %s, error %v", body, err)
+		}
+
+		if _, err := pool.Exec(ctx, `insert into transaction_categories (transaction_id, category_id, user_id)
+			select $1, id, $2 from categories where user_id = $3`, rows[0].ID, ownerID, otherID); err == nil {
+			t.Fatal("expected the database to reject another account's category")
+		}
+
+		repo := transaction.NewRepository(pool)
+		if _, err := repo.Add(ctx, ownerID, transaction.CreateTransaction{
+			TypeID: transaction.Income, CurrencyID: transaction.RSD, Value: "1",
+			Date: "2026-12-31", CategoryNames: []string{"Rollback"},
+		}); err == nil {
+			t.Fatal("expected the database to reject an income with a category")
+		}
+		assertCategories(owner, []string{"Movies", "Snacks"})
+		if body := request(http.MethodPost, "/search", `{"date_from":"2026-12-31"}`, owner, http.StatusOK); string(body) != "[]\n" {
+			t.Fatalf("expected the failed transaction to roll back, got %s", body)
+		}
+	})
 }
 
 type fixedRates struct {

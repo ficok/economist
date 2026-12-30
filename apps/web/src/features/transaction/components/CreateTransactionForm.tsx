@@ -1,9 +1,12 @@
 import { Alert, NativeSelect, TextInput } from "@mantine/core";
 import { Form } from "@/shared/components/form";
+import { Controller } from "react-hook-form";
 import { useCreateTransaction } from "../hooks";
+import { TransactionCategoriesField } from "./TransactionCategoriesField";
 import {
     createTransactionSchema,
     currencyOptions,
+    expenseType,
     selectId,
     transactionDateToISO,
     transactionTypeOptions,
@@ -27,15 +30,27 @@ export function CreateTransactionForm({ onDone }: { onDone: () => void }) {
             direction="column"
             onSearch={onSubmit}
         >
-            {({ register, formState: { errors } }) => (
+            {({ control, register, setValue, watch, formState: { errors } }) => (
                 <>
                     <NativeSelect
                         label="Type"
                         data={[{ value: "", label: "Select type" }, ...transactionTypeOptions]}
                         withAsterisk
                         error={errors.type_id?.message}
-                        {...register("type_id", { setValueAs: selectId })}
+                        {...register("type_id", {
+                            setValueAs: selectId,
+                            onChange: () => setValue("category_names", []),
+                        })}
                     />
+                    {watch("type_id") === expenseType && (
+                        <Controller
+                            control={control}
+                            name="category_names"
+                            render={({ field }) => (
+                                <TransactionCategoriesField value={field.value ?? []} onChange={field.onChange} />
+                            )}
+                        />
+                    )}
                     <NativeSelect
                         label="Currency"
                         data={[{ value: "", label: "Select currency" }, ...currencyOptions]}

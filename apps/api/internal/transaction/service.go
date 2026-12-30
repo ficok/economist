@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -20,6 +21,7 @@ var (
 type IRepository interface {
 	Balances(ctx context.Context, userID int64, asOf string) (CurrencyBalances, error)
 	Search(ctx context.Context, userID int64, params SearchParams) ([]Transaction, error)
+	Categories(ctx context.Context, userID int64) ([]string, error)
 	Add(ctx context.Context, userID int64, data CreateTransaction) (int64, error)
 	Delete(ctx context.Context, userID, id int64) error
 }
@@ -101,6 +103,11 @@ func (s *Service) Search(ctx context.Context, userID int64, params SearchParams)
 	return s.repo.Search(ctx, userID, params)
 }
 
+func (s *Service) Categories(ctx context.Context, userID int64) (_ []string, resultErr error) {
+	defer logging.Track(ctx, "transaction.service", "categories", nil)(&resultErr)
+	return s.repo.Categories(ctx, userID)
+}
+
 func (s *Service) Add(ctx context.Context, userID int64, data CreateTransaction) (_ int64, resultErr error) {
 	defer logging.Track(ctx, "transaction.service", "create", nil)(&resultErr)
 	return s.repo.Add(ctx, userID, data)
@@ -124,6 +131,15 @@ func (s *Service) ValidateCreateInput(ctx context.Context, data CreateTransactio
 	}
 	if !validDate(data.Date) {
 		return errors.New("date must be a valid YYYY-MM-DD date")
+	}
+	if data.TypeID != Expense && len(data.CategoryNames) > 0 {
+		return errors.New("categories can only be added to expenses")
+	}
+	for _, name := range data.CategoryNames {
+		name = strings.TrimSpace(name)
+		if name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsRune(name, 0) {
+			return errors.New("category names must contain 1 to 80 characters and cannot contain NUL")
+		}
 	}
 	return nil
 }

@@ -2,6 +2,9 @@ import { client } from "@/shared/http/client";
 import type { CreateTransaction, SearchTransactionsParams, Transaction, TransactionBalance } from "./types";
 
 export const transactionApi = {
+    categories: (signal: AbortSignal) =>
+        client.get<string[]>("/transactions/categories", { signal, logOperation: "transaction.categories" }).then((r) => r.data),
+
     balance: (asOf: string, signal: AbortSignal) =>
         client.get<TransactionBalance>("/transactions/balance", {
             params: { as_of: asOf },
