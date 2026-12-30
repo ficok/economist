@@ -25,14 +25,16 @@ type CreateTransaction struct {
 	Date          string           `json:"date"`
 	CategoryNames []string         `json:"category_names,omitempty"`
 	Source        *SourceSelection `json:"source,omitempty"`
+	DebtPersonID  *int64           `json:"debt_person_id,omitempty"`
 }
 
 type Transaction struct {
 	ID int64 `json:"id"`
 	CreateTransaction
-	CreatedAt  time.Time `json:"created_at"`
-	Categories []string  `json:"categories"`
-	SourceName *string   `json:"source_name"`
+	CreatedAt      time.Time `json:"created_at"`
+	Categories     []string  `json:"categories"`
+	SourceName     *string   `json:"source_name"`
+	DebtPersonName *string   `json:"debt_person_name"`
 }
 
 type SourceSelection struct {

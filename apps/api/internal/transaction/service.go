@@ -14,10 +14,11 @@ import (
 )
 
 var (
-	errNotFound           = errors.New("transaction not found")
-	errInvalidBalanceDate = errors.New("balance date must be a valid YYYY-MM-DD date")
-	errSourceUnavailable  = errors.New("the selected person is no longer available as a source")
-	valueFormat           = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$`)
+	errNotFound              = errors.New("transaction not found")
+	errInvalidBalanceDate    = errors.New("balance date must be a valid YYYY-MM-DD date")
+	errSourceUnavailable     = errors.New("the selected person is no longer available as a source")
+	errDebtPersonUnavailable = errors.New("the selected person is no longer available for debt")
+	valueFormat              = regexp.MustCompile(`^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$`)
 )
 
 type IRepository interface {
@@ -165,6 +166,9 @@ func (s *Service) ValidateCreateInput(ctx context.Context, data CreateTransactio
 		if source.PersonID != nil && (*source.PersonID <= 0 || *source.PersonID > math.MaxInt32) {
 			return errors.New("invalid source person ID")
 		}
+	}
+	if data.DebtPersonID != nil && (*data.DebtPersonID <= 0 || *data.DebtPersonID > math.MaxInt32) {
+		return errors.New("invalid debt person ID")
 	}
 	return nil
 }

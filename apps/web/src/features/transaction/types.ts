@@ -40,7 +40,8 @@ export function displayTransactionDate(iso: string): string {
     return `${day}/${month}/${year}`;
 }
 
-const isoDateSchema = z.iso.date().refine((value) => !value.startsWith("0000-"));
+const isoDateSchema = z.iso.date({ error: "Choose a valid transaction date" })
+    .refine((value) => !value.startsWith("0000-"), "Choose a valid transaction date");
 
 export function transactionDateToISO(display: string): string | undefined {
     const parts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(display);
@@ -79,12 +80,13 @@ export const createTransactionSchema = z.object({
     value: z.string()
         .regex(/^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$/, "Enter up to 15 digits before the decimal point and 4 after it")
         .refine((value) => /[1-9]/.test(value), "Amount must be greater than zero"),
-    date: dateSchema,
+    date: isoDateSchema,
     category_names: z.array(z.string().refine(
         (name) => name.trim() !== "" && Array.from(name.trim()).length <= categoryNameLimit && !name.includes("\0"),
         `Enter a category name with up to ${categoryNameLimit} characters`,
     )).optional(),
     source: sourceSelectionSchema.nullish(),
+    debt_person_id: z.number().int().positive().max(2_147_483_647).nullish(),
 });
 
 export const searchTransactionsSchema = z.object({
@@ -111,6 +113,7 @@ export type Transaction = Omit<CreateTransaction, "category_names" | "source"> &
     created_at: string;
     categories?: string[] | null;
     source_name?: string | null;
+    debt_person_name?: string | null;
 };
 
 export type TransactionBalance = {

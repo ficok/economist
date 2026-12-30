@@ -126,7 +126,7 @@ func (h *Handler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := h.service.Add(r.Context(), session.UserID, input)
-	if errors.Is(err, errSourceUnavailable) {
+	if errors.Is(err, errSourceUnavailable) || errors.Is(err, errDebtPersonUnavailable) {
 		httpx.WriteJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}

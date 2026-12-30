@@ -4,6 +4,7 @@ import { Controller } from "react-hook-form";
 import { isAxiosError } from "axios";
 import { useCreateTransaction } from "../hooks";
 import { TransactionCategoriesField } from "./TransactionCategoriesField";
+import { TransactionDebtField } from "./TransactionDebtField";
 import { TransactionSourceField } from "./TransactionSourceField";
 import {
     createTransactionSchema,
@@ -11,7 +12,6 @@ import {
     expenseType,
     incomeType,
     selectId,
-    transactionDateToISO,
     transactionTypeOptions,
     type CreateTransaction,
 } from "../types";
@@ -24,9 +24,12 @@ export function CreateTransactionForm({ onDone }: { onDone: () => void }) {
         : "Could not create transaction.";
 
     function onSubmit(values: CreateTransaction) {
-        const date = transactionDateToISO(values.date);
-        if (date && !create.isPending) {
-            create.mutate({ ...values, date, source: values.source ?? undefined }, { onSuccess: onDone });
+        if (!create.isPending) {
+            create.mutate({
+                ...values,
+                source: values.source ?? undefined,
+                debt_person_id: values.debt_person_id ?? undefined,
+            }, { onSuccess: onDone });
         }
     }
 
@@ -86,10 +89,19 @@ export function CreateTransactionForm({ onDone }: { onDone: () => void }) {
                     />
                     <TextInput
                         label="Transaction date"
-                        placeholder="dd/mm/yyyy"
+                        type="date"
+                        min="0001-01-01"
+                        max="9999-12-31"
                         withAsterisk
                         error={errors.date?.message}
                         {...register("date")}
+                    />
+                    <Controller
+                        control={control}
+                        name="debt_person_id"
+                        render={({ field }) => (
+                            <TransactionDebtField value={field.value ?? null} onChange={field.onChange} />
+                        )}
                     />
                     {create.isError && <Alert color="red" role="alert">{createError}</Alert>}
                 </>

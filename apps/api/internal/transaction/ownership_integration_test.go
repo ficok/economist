@@ -261,6 +261,53 @@ func TestTransactionOwnership(t *testing.T) {
 			t.Fatalf("expected the failed transaction to roll back, got %s", body)
 		}
 	})
+	t.Run("debt transactions", func(t *testing.T) {
+		const date = "2027-01-04"
+		const expense = `{"type_id":2,"currency_id":978,"value":"100","date":"%s","category_names":["Loan"],"debt_person_id":%d}`
+		const income = `{"type_id":1,"currency_id":978,"value":"30","date":"%s","debt_person_id":%d}`
+		request(http.MethodPost, "", fmt.Sprintf(expense, date, personID), owner, http.StatusCreated)
+		request(http.MethodPost, "", fmt.Sprintf(income, date, personID), owner, http.StatusCreated)
+		request(http.MethodPost, "", fmt.Sprintf(income, date, 0), owner, http.StatusBadRequest)
+
+		search := fmt.Sprintf(`{"date_from":%q,"date_to":%q}`, date, date)
+		body := request(http.MethodPost, "/search", search, owner, http.StatusOK)
+		var rows []transaction.Transaction
+		if err := json.Unmarshal(body, &rows); err != nil || len(rows) != 2 ||
+			rows[0].TypeID != transaction.Income || rows[1].TypeID != transaction.Expense ||
+			!slices.Equal(rows[1].Categories, []string{"Loan"}) {
+			t.Fatalf("expected an income and an expense with debt, got %s, error %v", body, err)
+		}
+		for _, row := range rows {
+			if row.DebtPersonID == nil || *row.DebtPersonID != personID ||
+				row.DebtPersonName == nil || *row.DebtPersonName != "Transaction Test" {
+				t.Fatalf("expected the linked person on each transaction, got %s", body)
+			}
+		}
+		if body := request(http.MethodPost, "/search", search, other, http.StatusOK); string(body) != "[]\n" {
+			t.Fatalf("expected debt entries to be private to the account, got %s", body)
+		}
+
+		if _, err := pool.Exec(ctx, "insert into debts (transaction_id, person_id) values ($1, $2)", rows[0].ID, personID); err == nil {
+			t.Fatal("expected the database to reject a second debt link")
+		}
+		if _, err := pool.Exec(ctx, "update persons set deleted = true, deleted_at = now() where id = $1", personID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := pool.Exec(ctx, "update persons set deleted = false, deleted_at = null where id = $1", personID); err != nil {
+				t.Error(err)
+			}
+		})
+		failed := strings.Replace(fmt.Sprintf(expense, date, personID), `"Loan"`, `"Failed debt"`, 1)
+		request(http.MethodPost, "", failed, owner, http.StatusBadRequest)
+		if bodyAfter := request(http.MethodPost, "/search", search, owner, http.StatusOK); string(bodyAfter) != string(body) {
+			t.Fatalf("expected unchanged debt history after the person was deleted and the new expense rolled back, got %s", bodyAfter)
+		}
+		if body := request(http.MethodGet, "/categories", "", owner, http.StatusOK); strings.Contains(string(body), "Failed debt") {
+			t.Fatalf("expected the category from the failed debt transaction to roll back, got %s", body)
+		}
+	})
+
 	t.Run("income sources", func(t *testing.T) {
 		const income = `{"type_id":1,"currency_id":941,"value":"5","date":"2027-01-02","source":%s}`
 		const named = `{"name":" Acme "}`
@@ -296,7 +343,7 @@ func TestTransactionOwnership(t *testing.T) {
 
 		assertIncomeSources := func() {
 			t.Helper()
-			body := request(http.MethodPost, "/search", `{"date_from":"2027-01-02"}`, owner, http.StatusOK)
+			body := request(http.MethodPost, "/search", `{"date_from":"2027-01-02","date_to":"2027-01-02"}`, owner, http.StatusOK)
 			var rows []transaction.Transaction
 			want := []string{"Transaction Test", "Transaction Test", "Acme", "Acme"}
 			if err := json.Unmarshal(body, &rows); err != nil || len(rows) != len(want) {

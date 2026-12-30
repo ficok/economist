@@ -54,6 +54,7 @@ export function TransactionTable({ params }: { params: SearchTransactionsParams 
                         render: (transaction) => transaction.categories?.join(", ") ?? "",
                     },
                     { accessor: "source_name", title: "Source", render: (transaction) => transaction.source_name ?? "" },
+                    { accessor: "debt_person_name", title: "Debt person", render: (transaction) => transaction.debt_person_name ?? "" },
                     {
                         accessor: "delete",
                         title: "",

@@ -36,7 +36,7 @@ func (r *Repository) Categories(ctx context.Context, userID int64) (_ []string, 
 func (r *Repository) Search(ctx context.Context, userID int64, params SearchParams) (_ []Transaction, resultErr error) {
 	defer logging.Track(ctx, "transaction.repository", "search", database.Failure)(&resultErr)
 	query := sq.
-		Select("id", "type_id", "currency_id", "value::text", "date", "created_at", `array(
+		Select("transactions.id", "type_id", "currency_id", "value::text", "date", "transactions.created_at", `array(
 			select categories.name
 			from transaction_categories
 			join categories on categories.id = transaction_categories.category_id
@@ -48,11 +48,13 @@ func (r *Repository) Search(ctx context.Context, userID int64, params SearchPara
 			join sources on sources.id = transaction_sources.source_id
 			left join persons on persons.id = sources.person_id
 			where transaction_sources.transaction_id = transactions.id
-		)`).
+		)`, "debts.person_id", "debt_person.name || ' ' || debt_person.surname").
 		From("transactions").
+		LeftJoin("debts on debts.transaction_id = transactions.id").
+		LeftJoin("persons as debt_person on debt_person.id = debts.person_id").
 		Where(sq.Eq{"user_id": userID}).
-		Where("not deleted").
-		OrderBy("date desc", "id desc").
+		Where("not transactions.deleted").
+		OrderBy("date desc", "transactions.id desc").
 		PlaceholderFormat(sq.Dollar)
 
 	if params.TypeID != nil {
@@ -83,7 +85,8 @@ func (r *Repository) Search(ctx context.Context, userID int64, params SearchPara
 		var transaction Transaction
 		var date time.Time
 		if err := rows.Scan(&transaction.ID, &transaction.TypeID, &transaction.CurrencyID,
-			&transaction.Value, &date, &transaction.CreatedAt, &transaction.Categories, &transaction.SourceName); err != nil {
+			&transaction.Value, &date, &transaction.CreatedAt, &transaction.Categories, &transaction.SourceName,
+			&transaction.DebtPersonID, &transaction.DebtPersonName); err != nil {
 			return nil, fmt.Errorf("scan transaction: %w", err)
 		}
 		transaction.Date = date.Format(time.DateOnly)
@@ -102,7 +105,7 @@ func (r *Repository) Add(ctx context.Context, userID int64, data CreateTransacti
 		returning id`
 	var id int64
 	args := []any{userID, data.TypeID, data.CurrencyID, data.Value, data.Date}
-	if len(data.CategoryNames) == 0 && data.Source == nil {
+	if len(data.CategoryNames) == 0 && data.Source == nil && data.DebtPersonID == nil {
 		if err := r.pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
 			return 0, fmt.Errorf("insert transaction: %w", err)
 		}
@@ -119,7 +122,12 @@ func (r *Repository) Add(ctx context.Context, userID int64, data CreateTransacti
 			}
 		}
 		if data.Source != nil {
-			return attachSource(ctx, tx, userID, id, data.TypeID, *data.Source)
+			if err := attachSource(ctx, tx, userID, id, data.TypeID, *data.Source); err != nil {
+				return err
+			}
+		}
+		if data.DebtPersonID != nil {
+			return attachDebt(ctx, tx, id, *data.DebtPersonID)
 		}
 		return nil
 	})
@@ -127,6 +135,20 @@ func (r *Repository) Add(ctx context.Context, userID int64, data CreateTransacti
 		return 0, err
 	}
 	return id, nil
+}
+
+func attachDebt(ctx context.Context, tx pgx.Tx, transactionID, personID int64) error {
+	// Keep the person active through commit, matching the check for person sources.
+	const query = `insert into debts (transaction_id, person_id)
+		select $1, id from persons where id = $2 and not deleted for share`
+	tag, err := tx.Exec(ctx, query, transactionID, personID)
+	if err != nil {
+		return fmt.Errorf("attach debt: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return errDebtPersonUnavailable
+	}
+	return nil
 }
 
 func attachCategories(ctx context.Context, tx pgx.Tx, userID, transactionID int64, typeID TypeID, categoryNames []string) error {
